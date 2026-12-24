@@ -3,27 +3,47 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#FBF2DF">
-  <title>타자 카드 뒤집기</title>
+  <meta name="theme-color" content="#2F87E2">
+  <title>타자 올림픽</title>
   <link rel="icon" href="assets/icons/penguin.webp" type="image/webp">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
-  <!-- 장식 배경 (눈송이·별·점) -->
+  <!-- 장식 배경 (스타디움 아레나: 스피드 라인·조명·보케·컨페티) -->
   <div id="bg-deco" aria-hidden="true"></div>
 
   <!-- ================= 입장 화면 ================= -->
   <section id="entry-screen" class="screen entry-screen">
+
+    <div class="entry-hud">
+      <div class="stage-badge entry-stage">
+        <span class="stage-medal">🏅</span>
+        <div class="stage-text">
+          <b class="stage-title">타자 올림픽</b>
+          <span class="stage-sub">실시간 분단 대결</span>
+        </div>
+      </div>
+      <div class="tug tug-lg" aria-label="분단 점수 줄다리기">
+        <div class="tug-side side1"></div>
+        <div class="tug-side side2"></div>
+        <div class="tug-vs">VS</div>
+        <div class="tug-head">
+          <span class="tug-team t1">🩷 1분단 <b class="tug-score-1">0</b></span>
+          <span class="tug-team t2"><b class="tug-score-2">0</b> 2분단 💚</span>
+        </div>
+      </div>
+      <span class="entry-hud-badge">🏆 1~6학년</span>
+    </div>
+
     <div class="entry-card">
       <div class="entry-head">
-        <div class="logo logo-lg" aria-label="타자 카드 뒤집기">
+        <div class="logo logo-lg logo-arena" aria-label="타자 올림픽">
           <span class="logo-w lw-red">타자</span>
-          <span class="logo-w lw-orange">카드</span>
-          <span class="logo-w lw-blue">뒤집기</span>
-          <img class="logo-snowman" src="assets/icons/snowman.webp" alt="">
+          <span class="logo-w lw-orange">올림픽</span>
+          <span class="logo-trophy" aria-hidden="true">🏆</span>
         </div>
-        <p class="entry-sub">카드에 적힌 <b>낱말을 타자로 치고</b> Enter!<br>같은 그림 두 장을 찾으면 <b>짝 맞춤 성공</b>이에요.</p>
+        <p class="entry-sub">카드에 적힌 <b>낱말을 타자로 치고</b> Enter!<br>치면 그 카드가 바로 <b>황금빛 성공</b>! 모든 카드를 맞히면 라운드 클리어예요.</p>
       </div>
 
       <div class="entry-form">
@@ -66,6 +86,17 @@
           </div>
         </div>
 
+        <div class="field field-theme hidden" id="entry-theme-field">
+          <span class="field-label">테마 <em>(중급·고급은 골라서 해요)</em></span>
+          <div class="theme-picker" id="entry-theme" role="group" aria-label="테마 선택">
+            <button type="button" class="theme-btn is-selected" data-theme="winter"><span class="theme-btn-emoji">❄️</span>겨울·일상</button>
+            <button type="button" class="theme-btn" data-theme="food"><span class="theme-btn-emoji">🍰</span>음식·간식</button>
+            <button type="button" class="theme-btn" data-theme="country"><span class="theme-btn-emoji">🌍</span>나라·도시</button>
+            <button type="button" class="theme-btn" data-theme="nature"><span class="theme-btn-emoji">🐾</span>동물·자연</button>
+            <button type="button" class="theme-btn" data-theme="study"><span class="theme-btn-emoji">💻</span>교과·디지털</button>
+          </div>
+        </div>
+
         <button type="button" id="btn-start" class="btn-start">게임 시작! <span class="btn-start-arrow">▶</span></button>
 
         <div class="entry-foot">
@@ -86,25 +117,34 @@
   <section id="game-screen" class="screen game-screen hidden">
     <header class="topbar">
       <div class="topbar-left">
-        <div class="logo logo-sm" aria-label="타자 카드 뒤집기">
-          <span class="logo-w lw-red">타자</span>
-          <span class="logo-w lw-orange">카드</span>
-          <span class="logo-w lw-blue">뒤집기</span>
-          <img class="logo-snowman" src="assets/icons/snowman.webp" alt="">
+        <div class="stage-badge">
+          <span class="stage-medal">🏅</span>
+          <div class="stage-text">
+            <b class="stage-title" id="pill-level">초급</b>
+            <span class="stage-sub" id="pill-round">1라운드 · 남은 카드 12</span>
+          </div>
         </div>
+        <span class="combo-badge zero" id="combo-badge">🔥 <b id="combo-count">0</b>콤보</span>
       </div>
       <div class="topbar-mid">
-        <span class="pill pill-level" id="pill-level">초급</span>
-        <span class="pill pill-grade" id="pill-grade">1~2학년</span>
-        <span class="pill pill-theme" id="pill-theme">❄ 쉬운 낱말</span>
-        <span class="pill pill-round" id="pill-round">1라운드 · 남은 짝 3</span>
+        <div class="tug" aria-label="분단 점수 줄다리기">
+          <div class="tug-side side1"></div>
+          <div class="tug-side side2"></div>
+          <div class="tug-vs">VS</div>
+          <div class="tug-head">
+            <span class="tug-team t1">🩷 1분단 <b class="tug-score-1">0</b></span>
+            <span class="tug-team t2"><b class="tug-score-2">0</b> 2분단 💚</span>
+          </div>
+        </div>
+        <div class="hud-chips">
+          <span class="pill pill-grade" id="pill-grade">1~2학년</span>
+          <span class="pill pill-theme" id="pill-theme">⌨ 기본 자리</span>
+          <span class="pill pill-people" id="pill-people" title="같은 방 접속 인원">👥 1명</span>
+        </div>
       </div>
       <div class="topbar-right">
-        <span class="score-badge badge-1" id="badge-score-1">1분단 <b>0</b>점</span>
-        <span class="score-badge badge-2" id="badge-score-2">2분단 <b>0</b>점</span>
-        <span class="pill pill-people" id="pill-people" title="같은 방 접속 인원">👥 1명</span>
         <span class="timer" title="경과 시간">
-          <svg class="timer-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="#FFE9A8" stroke="#E2A93B" stroke-width="2.4"/><path d="M12 8.5V13l3 2" fill="none" stroke="#8A5A22" stroke-width="2.2" stroke-linecap="round"/><path d="M9.5 2.8h5" stroke="#E2A93B" stroke-width="2.4" stroke-linecap="round"/><path d="M12 2.8v2.2" stroke="#E2A93B" stroke-width="2.4" stroke-linecap="round"/></svg>
+          <svg class="timer-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="#FFF7D6" stroke="#E2A93B" stroke-width="2.4"/><path d="M12 8.5V13l3 2" fill="none" stroke="#8A5A22" stroke-width="2.2" stroke-linecap="round"/><path d="M9.5 2.8h5" stroke="#E2A93B" stroke-width="2.4" stroke-linecap="round"/><path d="M12 2.8v2.2" stroke="#E2A93B" stroke-width="2.4" stroke-linecap="round"/></svg>
           <b id="timer-text">00:00</b>
         </span>
         <button type="button" class="icon-btn" id="btn-sound" title="효과음 켜기 / 끄기" aria-label="효과음 켜기 또는 끄기">🔊</button>
@@ -127,7 +167,7 @@
         <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
         <div class="input-box" id="input-box">
           <input id="type-input" class="type-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="카드에 적힌 낱말을 치고 Enter!" aria-label="낱말 입력">
-          <button type="button" id="btn-enter" class="btn-enter">Enter ↵</button>
+          <button type="button" id="btn-enter" class="btn-enter">입력</button>
         </div>
       </div>
       <div class="inputbar-side inputbar-right"></div>
@@ -143,10 +183,10 @@
   <section id="teacher-screen" class="screen teacher-screen hidden">
     <header class="topbar teacher-topbar">
       <div class="topbar-left">
-        <div class="logo logo-sm" aria-label="타자 카드 뒤집기">
+        <div class="logo logo-sm" aria-label="타자 올림픽">
           <span class="logo-w lw-red">타자</span>
-          <span class="logo-w lw-orange">카드</span>
-          <span class="logo-w lw-blue">뒤집기</span>
+          <span class="logo-w lw-orange">올림픽</span>
+          <span class="logo-trophy" aria-hidden="true">🏆</span>
         </div>
         <span class="teacher-tag">👩‍🏫 선생님 판</span>
       </div>
@@ -162,38 +202,44 @@
     </header>
 
     <main class="teacher-main">
-      <section class="scoreboard" aria-label="분단별 점수판">
-        <div class="team-panel team-panel-1" id="tp-1">
-          <div class="team-head">
-            <span class="team-name">🩷 1분단</span>
-            <span class="team-crown" id="crown-1" aria-hidden="true">👑</span>
+      <section class="scoreboard arena-scoreboard" aria-label="분단별 점수판">
+        <div class="teacher-scores-row">
+          <div class="team-panel team-panel-1" id="tp-1">
+            <div class="team-head">
+              <span class="team-name">🩷 1분단</span>
+              <span class="team-crown" id="crown-1" aria-hidden="true">👑</span>
+            </div>
+            <div class="team-score"><b id="t-score-1">0</b><span>점</span></div>
+            <div class="team-sub" id="t-sub-1">참여 0명</div>
           </div>
-          <div class="team-score"><b id="t-score-1">0</b><span>점</span></div>
-          <div class="bar-track"><div class="bar-fill bar-1" id="t-bar-1"></div></div>
-          <div class="team-sub" id="t-sub-1">참여 0명</div>
+
+          <div class="vs-emblem" aria-hidden="true"><span>VS</span><i>⚡</i></div>
+
+          <div class="team-panel team-panel-2" id="tp-2">
+            <div class="team-head">
+              <span class="team-name">💚 2분단</span>
+              <span class="team-crown" id="crown-2" aria-hidden="true">👑</span>
+            </div>
+            <div class="team-score"><b id="t-score-2">0</b><span>점</span></div>
+            <div class="team-sub" id="t-sub-2">참여 0명</div>
+          </div>
         </div>
 
-        <div class="vs-block">
-          <div class="vs-circle">VS</div>
-          <div class="lead-msg" id="t-lead">아직 점수가 없어요. 곧 시작해요!</div>
-        </div>
-
-        <div class="team-panel team-panel-2" id="tp-2">
-          <div class="team-head">
-            <span class="team-name">💚 2분단</span>
-            <span class="team-crown" id="crown-2" aria-hidden="true">👑</span>
+        <div class="teacher-tug" aria-hidden="true">
+          <div class="teacher-tug-bar">
+            <div class="bar-fill bar-1" id="t-bar-1"></div>
+            <div class="bar-fill bar-2" id="t-bar-2"></div>
+            <div class="vs-marker" id="t-vs-marker">⚡</div>
           </div>
-          <div class="team-score"><b id="t-score-2">0</b><span>점</span></div>
-          <div class="bar-track"><div class="bar-fill bar-2" id="t-bar-2"></div></div>
-          <div class="team-sub" id="t-sub-2">참여 0명</div>
         </div>
+        <div class="lead-msg" id="t-lead">아직 점수가 없어요. 곧 시작해요!</div>
       </section>
 
       <section class="teacher-lower">
         <div class="panel log-panel">
           <h3>⚡ 최근 점수 기록</h3>
           <ul id="t-log" class="log-list">
-            <li class="log-empty">아직 점수가 낸 친구가 없어요. 점수가 들어오면 여기에 표시돼요!</li>
+            <li class="log-empty">아직 점수를 낸 친구가 없어요. 점수가 들어오면 여기에 표시돼요!</li>
           </ul>
         </div>
         <div class="panel students-panel">
@@ -215,6 +261,6 @@
   <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=2" defer></script>
+  <script src="app.js?v=5" defer></script>
 </body>
 </html>

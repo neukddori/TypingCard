@@ -15,12 +15,22 @@
   var SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
   var CHANNEL_PREFIX = 'typing-card-flip-room-';
 
+  /* ---------------- 테마 (중급·고급) ---------------- */
+  var THEMES = {
+    winter: { key: 'winter', name: '겨울·일상', icon: '❄️', chip: '❄️ 겨울·일상' },
+    food: { key: 'food', name: '음식·간식', icon: '🍰', chip: '🍰 음식·간식' },
+    country: { key: 'country', name: '나라·도시', icon: '🌍', chip: '🌍 나라·도시' },
+    nature: { key: 'nature', name: '동물·자연', icon: '🐾', chip: '🐾 동물·자연' },
+    study: { key: 'study', name: '교과·디지털', icon: '💻', chip: '💻 교과·디지털' }
+  };
+  var THEME_KEYS = ['winter', 'food', 'country', 'nature', 'study'];
+
   var qs = new URLSearchParams(location.search);
   var ROOM = (qs.get('room') || '1225').replace(/[^0-9A-Za-z_-]/g, '').slice(0, 24) || '1225';
   var START_AS_TEACHER = qs.get('role') === 'teacher';
 
   var TEAM_LABEL = { '1': '1분단', '2': '2분단' };
-  var CARD_COLORS = ['c-sky', 'c-peach', 'c-mint', 'c-lav', 'c-orange'];
+  var CARD_COLORS = ['c-sky', 'c-coral', 'c-mint', 'c-violet'];
   var ICON_BASE = 'assets/icons/';
 
   /* ---------------- 그림 에셋 목록 (뒷면 그림 · 난이도별로 고르게) ---------------- */
@@ -38,32 +48,92 @@
     'ocean_trash', 'olympic', 'baekdu', 'hallasan', 'gyeongbokgung', 'cheomseongdae', 'hangul_love']);
 
   /* ---------------- 난이도 · 라운드 ---------------- */
-  /* 초급 낱말 풀: 1~2학년이 읽기 쉬운 낱말. 라운드 카드 수(12·16·20장)보다 넉넉하게 겹치지 않는 낱말을 준비 */
-  var EASY_POOL_R1 = ['가', '나', '다', '별', '눈', '귤', '사과', '모자', '우유', '나무', '하늘', '구름'];
-  var EASY_POOL_R2 = ['사과', '모자', '우유', '나무', '하늘', '구름', '토끼', '오리', '딸기', '바나나', '장갑', '목도리',
-    '별빛', '선물', '썰매', '고구마', '무지개', '자전거'];
-  var EASY_POOL_R3 = ['가', '나', '다', '별', '눈', '귤', '사과', '모자', '우유', '나무', '하늘', '구름', '토끼', '오리',
-    '딸기', '바나나', '장갑', '목도리', '별빛', '선물', '썰매', '눈사람', '강아지', '고양이', '펭귄', '고구마', '무지개', '자전거'];
+  /* 초급 낱말 풀
+     · 1라운드: 두벌식 기본 자리 글자(ㅁㄴㅇㄹㅎㅗㅓㅏㅣ) 9개 + 기본 자모 14개 = 23개 중 중복 없이 12장
+     · 2라운드: 쉬운 1~2글자 낱말
+     · 3라운드: 2~3글자 동물·겨울 낱말 */
+  var EASY_POOL_R1 = ['ㅁ', 'ㄴ', 'ㅇ', 'ㄹ', 'ㅎ', 'ㅗ', 'ㅓ', 'ㅏ', 'ㅣ', 'ㅂ', 'ㅈ', 'ㄷ', 'ㄱ', 'ㅅ', 'ㅛ', 'ㅕ', 'ㅑ', 'ㅜ', 'ㅡ', 'ㅋ', 'ㅌ', 'ㅊ', 'ㅍ'];
+  var EASY_POOL_R2 = ['가', '나', '다', '별', '눈', '귤', '사과', '모자', '우유', '나무', '하늘', '구름', '토끼', '오리', '딸기', '장갑', '별빛', '선물', '썰매'];
+  var EASY_POOL_R3 = ['사과', '모자', '우유', '나무', '하늘', '구름', '토끼', '오리', '딸기', '바나나', '장갑', '목도리',
+    '별빛', '선물', '썰매', '눈사람', '강아지', '고양이', '펭귄', '고구마', '무지개', '자전거'];
 
   var EASY_ROUNDS = [
-    { cols: 4, rows: 3, pairs: 6, pool: EASY_POOL_R1 },
+    { cols: 4, rows: 3, pairs: 6, pool: EASY_POOL_R1, home: 9, theme: '⌨ 기본 자리' },
     { cols: 4, rows: 4, pairs: 8, pool: EASY_POOL_R2 },
     { cols: 5, rows: 4, pairs: 10, pool: EASY_POOL_R3 }
   ];
-  var MID_POOL = ['겨울방학', '고구마', '신호등', '도서관', '무지개', '컴퓨터', '비행기', '자전거', '붕어빵', '호두과자',
-    '스케이트', '크리스마스', '눈싸움', '달력', '연필깎이', '지우개', '시간표', '운동장', '급식실', '선생님',
-    '음악실', '미술실', '소나무', '다람쥐', '기차여행', '해바라기', '수박화채', '우주선', '로봇팔', '반딧불이'];
-  var HARD_POOL = ['인공지능', '지구온난화', '정보보안', '알고리즘', '디지털시민', '기후위기', '탄소중립', '재생에너지',
-    '스마트팜', '우주정거장', '태양계행성', '광합성작용', '피타고라스', '세종대왕', '훈민정음', '독립운동가',
-    '문화유산', '천문관측', '현미경관찰', '프로그래밍', '데이터분석', '블록코딩', '사이버예절', '저작권보호',
-    '미디어리터러시', '지속가능발전', '생태계보전', '멸종위기종', '해양쓰레기', '올림픽정신', '백두산천지',
-    '한라산정상', '경복궁근정전', '첨성대야경', '한글사랑'];
+
+  /* 테마별 낱말 풀 — 중급(mid): 2~3글자 30개+, 고급(hard): 3~5글자 35개+ */
+  var THEME_POOLS = {
+    winter: {
+      mid: ['눈사람', '눈싸움', '썰매', '장갑', '목도리', '스카프', '패딩', '코트', '부츠', '털모자', '귀마개', '핫팩',
+        '난로', '가습기', '성탄절', '새해', '눈꽃', '고드름', '얼음판', '온천', '핫초코', '호빵', '군밤', '붕어빵',
+        '어묵', '전기요', '담요', '이불', '양말', '실내화', '겨울잠', '발자국', '불조심', '미끄럼', '얼음길', '추위'],
+      hard: ['크리스마스', '산타클로스', '겨울방학', '눈사람', '고드름', '붕어빵', '호두과자', '군고구마', '핫초코라떼',
+        '전기장판', '온수매트', '눈꽃축제', '겨울등산', '기모바지', '패딩점퍼', '방한부츠', '귀마개', '손난로', '전기히터',
+        '난방기구', '눈길조심', '미끄럼주의', '빙판길', '눈싸움', '썰매타기', '얼음낚시', '겨울바다', '동장군', '함박눈',
+        '싸락눈', '눈보라', '겨울나무', '온돌방', '김장철', '새해맞이', '윷놀이', '연날리기', '동지팥죽', '스키장',
+        '스노보드', '눈썰매장', '아이스링크', '겨울코트', '방한용품']
+    },
+    food: {
+      mid: ['사과', '한라봉', '바나나', '딸기', '포도', '수박', '복숭아', '자두', '체리', '레몬', '망고', '키위', '케이크',
+        '쿠키', '도넛', '마카롱', '푸딩', '젤리', '사탕', '초콜릿', '빙수', '호떡', '붕어빵', '팝콘', '피자', '햄버거',
+        '김밥', '라면', '우동', '만두', '떡볶이', '튀김', '순대', '어묵', '계란', '두부', '우유', '주스', '식혜', '수정과',
+        '약과', '고구마', '감자', '옥수수', '토마토', '오이', '당근', '배추', '양파', '콩나물', '사이다', '콜라'],
+      hard: ['아이스크림', '요구르트', '샌드위치', '스파게티', '카레라이스', '김치볶음밥', '해물파전', '떡볶이', '순대국밥',
+        '설렁탕', '갈비탕', '삼계탕', '부대찌개', '된장찌개', '김치찌개', '참치김밥', '계란말이', '감자조림', '두부조림',
+        '고등어구이', '제육볶음', '불고기', '닭갈비', '돈까스', '비빔밥', '탕수육', '짜장면', '만두국', '칼국수', '수제비',
+        '케이크', '초콜릿', '마카롱', '붕어빵', '호두과자', '군고구마', '바나나우유', '딸기우유', '초코우유', '오렌지주스',
+        '사과주스', '아이스티', '밀크티', '수박화채', '팥빙수', '딸기라떼', '고구마라떼', '감자튀김', '치즈스틱',
+        '해시브라운', '과일샐러드', '계란후라이', '감자탕', '닭볶음탕']
+    },
+    country: {
+      mid: ['한국', '일본', '중국', '미국', '영국', '프랑스', '독일', '스위스', '호주', '캐나다', '브라질', '스페인', '멕시코',
+        '태국', '베트남', '대만', '몽골', '인도', '이집트', '그리스', '칠레', '페루', '서울', '부산', '대구', '제주', '도쿄',
+        '파리', '런던', '뉴욕', '인천', '대전', '광주', '울산', '오사카', '베이징', '상하이', '시드니', '하와이', '로마',
+        '베를린', '방콕', '하노이', '두바이', '카이로', '러시아', '폴란드', '덴마크', '스웨덴', '핀란드', '터키', '쿠바'],
+      hard: ['대한민국', '이탈리아', '뉴질랜드', '네덜란드', '아르헨티나', '남아프리카', '에펠탑파리', '콜로세움', '만리장성',
+        '나이아가라', '타지마할', '피라미드', '후지산풍경', '런던빅벤', '남산타워', '경복궁야경', '한라산등반', '부산광안리',
+        '성산일출봉', '알프스산맥', '베네치아', '바르셀로나', '시드니항구', '방콕왕궁', '싱가포르', '말레이시아', '필리핀세부',
+        '아이슬란드', '헬싱키', '피오르드', '오스트리아', '포르투갈', '핀란드', '노르웨이', '스웨덴', '덴마크', '마드리드',
+        '프라하', '부다페스트', '이스탄불', '카이로', '두바이', '하와이', '오사카성', '삿포로', '상하이', '베이징', '타이베이',
+        '자유여신상', '금문교', '아테네', '베를린', '암스테르담', '브뤼셀', '제네바', '취리히', '마르세유', '모스크바']
+    },
+    nature: {
+      mid: ['토끼', '고양이', '강아지', '여우', '사자', '호랑이', '코끼리', '기린', '원숭이', '다람쥐', '판다', '펭귄',
+        '독수리', '부엉이', '참새', '비둘기', '까치', '까마귀', '오리', '거위', '병아리', '돼지', '염소', '사슴', '낙타',
+        '얼룩말', '하마', '악어', '거북이', '개구리', '물고기', '상어', '고래', '돌고래', '문어', '오징어', '새우', '조개',
+        '나비', '개미', '매미', '잠자리', '무지개', '솔방울', '도토리', '민들레', '소나무', '단풍잎', '지구', '태양'],
+      hard: ['고슴도치', '무당벌레', '해바라기', '은행나무', '단풍나무', '사과나무', '강아지풀', '북극곰', '반달곰', '너구리',
+        '오소리', '두더지', '독수리', '부엉이', '비둘기', '까마귀', '병아리', '얼룩말', '코끼리', '원숭이', '다람쥐', '고양이',
+        '강아지', '거북이', '개구리', '물고기', '돌고래', '오징어', '잠자리', '소나무', '단풍잎', '솔방울', '도토리', '민들레',
+        '무지개', '백두산', '한라산', '설악산', '지리산', '태백산', '동해바다', '서해바다', '남해바다', '제주바다', '푸른숲',
+        '아침이슬', '저녁노을', '가을단풍', '무궁화', '진달래', '개나리', '할미꽃', '장미꽃', '코스모스', '라벤더', '알로에',
+        '선인장', '대나무', '벚나무', '감나무', '참나무', '반려견', '호랑이', '별자리', '반딧불', '시냇물', '폭포수',
+        '바닷물', '오로라', '태양빛']
+    },
+    study: {
+      mid: ['컴퓨터', '키보드', '마우스', '모니터', '태블릿', '노트북', '타자', '글자', '낱말', '문제', '정답', '수학', '과학',
+        '국어', '영어', '음악', '미술', '체육', '사회', '도덕', '교과서', '공책', '연필', '지우개', '가위', '칠판', '분필',
+        '교실', '급식', '도서관', '사물함', '시간표', '알림장', '숙제', '시험', '발표', '질문', '대답', '로봇', '코딩', '블록',
+        '인터넷', '화면', '폴더', '파일', '저장', '삭제', '클릭', '검색', '보안', '이메일', '메시지', '알림', '설정', '전원',
+        '충전', '배터리', '스피커', '카메라', '프린터', '동영상', '문자', '전화', '통화', '지도', '날씨', '시계'],
+      hard: ['인공지능', '정보보안', '알고리즘', '프로그래밍', '데이터분석', '블록코딩', '소프트웨어', '하드웨어', '스마트폰',
+        '태블릿', '컴퓨터실', '타자연습', '키보드', '마우스', '모니터', '노트북', '교과서', '지우개', '시간표', '알림장',
+        '도서관', '사물함', '과학실', '음악실', '미술실', '체육관', '운동장', '급식실', '교무실', '방과후', '자습시간',
+        '독서시간', '발표시간', '시험기간', '방학숙제', '겨울방학', '여름방학', '디지털시민', '사이버예절', '저작권보호',
+        '정보통신', '인공위성', '우주정거장', '태양계행성', '지구온난화', '기후위기', '탄소중립', '재생에너지', '스마트팜',
+        '광합성작용', '피타고라스', '세종대왕', '훈민정음', '독립운동가', '문화유산', '천문관측', '현미경관찰', '비밀번호',
+        '이메일주소', '검색엔진', '클라우드', '화상수업', '온라인수업', '스마트기기', '충전케이블', '무선인터넷', '발표자료',
+        '받아쓰기', '우리말', '맞춤법', '띄어쓰기', '한글날', '타자왕']
+    }
+  };
 
   var LEVELS = {
-    easy: { key: 'easy', name: '초급', grade: '1~2학년', theme: '❄ 쉬운 낱말', next: 'mid', icons: ICONS_EASY, rounds: EASY_ROUNDS },
-    mid: { key: 'mid', name: '중급', grade: '3~4학년', theme: '🎒 교과 낱말', next: 'hard', pool: MID_POOL, icons: ICONS_MID,
+    easy: { key: 'easy', name: '초급', grade: '1~2학년', theme: '❄ 쉬운 낱말', next: 'mid', icons: ICONS_EASY, rounds: EASY_ROUNDS, useTheme: false },
+    mid: { key: 'mid', name: '중급', grade: '3~4학년', theme: '🎒 교과 낱말', next: 'hard', icons: ICONS_MID, useTheme: true,
       rounds: [{ cols: 4, rows: 4, pairs: 8 }, { cols: 5, rows: 4, pairs: 10 }, { cols: 6, rows: 4, pairs: 12 }] },
-    hard: { key: 'hard', name: '고급', grade: '5~6학년', theme: '🚀 도전 낱말', next: null, pool: HARD_POOL, icons: ICONS_HARD,
+    hard: { key: 'hard', name: '고급', grade: '5~6학년', theme: '🚀 도전 낱말', next: null, icons: ICONS_HARD, useTheme: true,
       rounds: [{ cols: 5, rows: 4, pairs: 10 }, { cols: 6, rows: 4, pairs: 12 }, { cols: 6, rows: 5, pairs: 15 }] }
   };
   var LEVEL_CODES = ['easy', 'mid', 'hard'];
@@ -104,17 +174,18 @@
   var els = {
     entryScreen: $('entry-screen'), gameScreen: $('game-screen'), teacherScreen: $('teacher-screen'),
     entryTeam: $('entry-team'), entryLevel: $('entry-level'), entryName: $('entry-name'),
+    entryThemeField: $('entry-theme-field'), entryTheme: $('entry-theme'),
     btnStart: $('btn-start'), entryRoom: $('entry-room'), btnEntryTeacher: $('btn-entry-teacher'),
     pillLevel: $('pill-level'), pillGrade: $('pill-grade'), pillTheme: $('pill-theme'), pillRound: $('pill-round'),
     pillPeople: $('pill-people'),
-    badge1: $('badge-score-1'), badge2: $('badge-score-2'),
+    comboBadge: $('combo-badge'), comboCount: $('combo-count'),
     timerText: $('timer-text'), btnSound: $('btn-sound'), btnTeacher: $('btn-teacher'),
     grid: $('card-grid'), feedback: $('feedback'), inputBox: $('input-box'), typeInput: $('type-input'),
     btnEnter: $('btn-enter'), meChip: $('me-chip'), btnSwitch: $('btn-switch'),
     modalRoot: $('modal-root'), modalCard: $('modal-card'), toast: $('toast'),
     confetti: $('confetti-layer'), bgDeco: $('bg-deco'),
     tRoom: $('t-room'), tConn: $('t-conn'), tPeople: $('t-people'), btnReset: $('btn-reset'), btnTStudent: $('btn-t-student'),
-    tScore1: $('t-score-1'), tScore2: $('t-score-2'), tBar1: $('t-bar-1'), tBar2: $('t-bar-2'),
+    tScore1: $('t-score-1'), tScore2: $('t-score-2'), tBar1: $('t-bar-1'), tBar2: $('t-bar-2'), tVsMarker: $('t-vs-marker'),
     tSub1: $('t-sub-1'), tSub2: $('t-sub-2'), crown1: $('crown-1'), crown2: $('crown-2'),
     tp1: $('tp-1'), tp2: $('tp-2'), tLead: $('t-lead'), tLog: $('t-log'),
     tStudents: $('t-students'), tStudentCount: $('t-student-count')
@@ -131,10 +202,11 @@
     name: '',
     team: '1',
     level: 'easy',
+    theme: 'winter',                  // 중급·고급 테마 (winter|food|country|nature|study)
     roundIndex: 0,
     cards: [],
-    firstId: null,
-    combo: 0,
+    clearedCards: 0,                  // 이번 게임에서 맞힌 카드 수
+    combo: 0,                         // 연속 성공 콤보
     maxCombo: 0,
     score: 0,
     roundScore: 0,
@@ -172,28 +244,50 @@
      ========================================================= */
   function buildDeco() {
     var frag = document.createDocumentFragment();
-    var snowflakeSVG = '<svg viewBox="0 0 64 64" fill="none" stroke="#BCDCF3" stroke-width="4.2" stroke-linecap="round">' +
-      '<path d="M32 5v54M8.6 18.5l46.8 27M55.4 18.5L8.6 45.5"/>' +
-      '<path d="M32 13l-5.2-5.2M32 13l5.2-5.2M32 51l-5.2 5.2M32 51l5.2 5.2"/>' +
-      '<path d="M15.5 16.5l-1.6-6.6M15.5 16.5l6.6-1.6M48.5 16.5l1.6-6.6M48.5 16.5l-6.6-1.6"/>' +
-      '<path d="M15.5 47.5l-1.6 6.6M15.5 47.5l6.6 1.6M48.5 47.5l1.6 6.6M48.5 47.5l-6.6 1.6"/></svg>';
-    var starSVG = '<svg viewBox="0 0 32 32"><path d="M16 1.5c1.5 8 5.5 12 14.5 14.5-9 2.5-13 6.5-14.5 14.5-1.5-8-5.5-12-14.5-14.5 9-2.5 13-6.5 14.5-14.5z" fill="#FFD45E" stroke="#EFB33C" stroke-width="1.6"/></svg>';
 
-    var snows = [
-      { x: 1.5, y: 24, s: 74, d: 0 }, { x: 95.5, y: 20, s: 86, d: 1.2 },
-      { x: 2.5, y: 70, s: 62, d: .6 }, { x: 93, y: 74, s: 58, d: 1.8 },
-      { x: 44, y: 2, s: 38, d: .9 }
+    // 1) 대각선 스피드 라인
+    var lines = [
+      { top: 8, left: -10, w: 46, d: 0 }, { top: 22, left: 46, w: 58, d: 1.1 },
+      { top: 38, left: -14, w: 38, d: 2.2 }, { top: 54, left: 52, w: 50, d: .6 },
+      { top: 70, left: -8, w: 42, d: 1.7 }, { top: 86, left: 44, w: 56, d: .3 },
+      { top: 14, left: 72, w: 30, d: 2.8 }, { top: 64, left: 22, w: 28, d: 1.4 }
     ];
-    snows.forEach(function (p) {
+    lines.forEach(function (p) {
       var el = document.createElement('div');
-      el.className = 'deco deco-snow';
-      el.style.cssText = 'left:' + p.x + '%;top:' + p.y + '%;width:' + p.s + 'px;height:' + p.s + 'px;--rot:' + (p.x % 30 - 10) + 'deg;animation-delay:' + p.d + 's;opacity:.8';
-      el.innerHTML = snowflakeSVG;
+      el.className = 'deco deco-line';
+      el.style.cssText = 'top:' + p.top + '%;left:' + p.left + '%;width:' + p.w + 'vw;animation-delay:' + p.d + 's';
       frag.appendChild(el);
     });
+
+    // 2) 경기장 스포트라이트 빔
+    [{ x: 4, rot: -20, d: 0 }, { x: 96, rot: 20, d: 1.6 }].forEach(function (b) {
+      var el = document.createElement('div');
+      el.className = 'deco deco-beam';
+      el.style.cssText = 'left:' + b.x + '%;--rot:' + b.rot + 'deg;animation-delay:' + b.d + 's';
+      frag.appendChild(el);
+    });
+
+    // 3) 관중석 조명 보케
+    var bokeh = [
+      { x: 3, y: 18, s: 78, c: 'rgba(255,255,255,.55)', d: 0 }, { x: 92, y: 14, s: 90, c: 'rgba(255,244,180,.6)', d: .8 },
+      { x: 6, y: 62, s: 54, c: 'rgba(150,225,255,.55)', d: 1.5 }, { x: 95, y: 58, s: 66, c: 'rgba(255,190,215,.5)', d: .4 },
+      { x: 16, y: 90, s: 46, c: 'rgba(255,255,255,.45)', d: 2.1 }, { x: 84, y: 88, s: 58, c: 'rgba(160,255,225,.5)', d: 1.1 },
+      { x: 30, y: 6, s: 34, c: 'rgba(255,255,255,.5)', d: 1.9 }, { x: 70, y: 5, s: 30, c: 'rgba(255,236,160,.55)', d: .2 },
+      { x: 50, y: 96, s: 40, c: 'rgba(255,255,255,.4)', d: 1.2 }
+    ];
+    bokeh.forEach(function (p) {
+      var el = document.createElement('div');
+      el.className = 'deco deco-bokeh';
+      el.style.cssText = 'left:' + p.x + '%;top:' + p.y + '%;width:' + p.s + 'px;height:' + p.s + 'px;background:radial-gradient(circle,' + p.c + ' 0%, rgba(255,255,255,0) 70%);animation-delay:' + p.d + 's';
+      frag.appendChild(el);
+    });
+
+    // 4) 별 반짝임
+    var starSVG = '<svg viewBox="0 0 32 32"><path d="M16 1.5c1.5 8 5.5 12 14.5 14.5-9 2.5-13 6.5-14.5 14.5-1.5-8-5.5-12-14.5-14.5 9-2.5 13-6.5 14.5-14.5z" fill="#FFF6C8" stroke="#FFD35C" stroke-width="1.6"/></svg>';
     var stars = [
-      { x: 87, y: 25, s: 34, d: 0 }, { x: 7, y: 89, s: 30, d: .8 }, { x: 80, y: 93, s: 24, d: 1.5 },
-      { x: 37, y: 9, s: 20, d: .4 }, { x: 92, y: 52, s: 22, d: 1.1 }, { x: 3, y: 12, s: 22, d: .2 }
+      { x: 10, y: 28, s: 26, d: 0 }, { x: 88, y: 30, s: 30, d: .8 }, { x: 68, y: 84, s: 22, d: 1.5 },
+      { x: 24, y: 76, s: 20, d: .4 }, { x: 93, y: 76, s: 24, d: 1.1 }, { x: 44, y: 12, s: 18, d: .2 },
+      { x: 57, y: 90, s: 20, d: 1.8 }
     ];
     stars.forEach(function (p) {
       var el = document.createElement('div');
@@ -202,17 +296,21 @@
       el.innerHTML = starSVG;
       frag.appendChild(el);
     });
-    var dots = [
-      [11, 16, 7], [22, 7, 5], [64, 5, 6], [78, 19, 5], [90, 35, 6], [97, 44, 5], [4, 44, 6], [13, 58, 5],
-      [88, 64, 6], [76, 86, 5], [28, 93, 6], [55, 95, 5], [19, 78, 4], [69, 90, 4], [40, 20, 4], [58, 12, 4],
-      [93, 10, 5], [6, 34, 4]
+
+    // 5) 컨페티
+    var colors = ['#FFD45E', '#FF8FB0', '#62E0C0', '#A98BFF', '#FFFFFF', '#FFB067'];
+    var confetti = [
+      [6, 8], [15, 42], [28, 20], [40, 60], [52, 16], [63, 44], [74, 12], [85, 38], [94, 66],
+      [9, 84], [22, 92], [36, 82], [58, 86], [70, 74], [80, 92], [91, 22], [47, 36], [33, 50]
     ];
-    dots.forEach(function (d, i) {
+    confetti.forEach(function (p, i) {
       var el = document.createElement('div');
-      el.className = 'deco deco-dot';
-      el.style.cssText = 'left:' + d[0] + '%;top:' + d[1] + '%;width:' + d[2] + 'px;height:' + d[2] + 'px;animation-delay:' + (i * .25 % 3) + 's;opacity:.75';
+      el.className = 'deco deco-confetti';
+      var w = 8 + (i % 4) * 2, h = w * 1.5;
+      el.style.cssText = 'left:' + p[0] + '%;top:' + p[1] + '%;width:' + w + 'px;height:' + h + 'px;background:' + colors[i % colors.length] + ';--rot:' + ((i * 37) % 90 - 45) + 'deg;animation-delay:' + (i * .31 % 3) + 's;animation-duration:' + (5 + i % 4) + 's';
       frag.appendChild(el);
     });
+
     els.bgDeco.appendChild(frag);
   }
 
@@ -364,9 +462,20 @@
         sfxClick();
         state.level = btn.dataset.level;
         paintEntryLevel();
+        paintEntryThemeVisibility();
         updateHud();
       });
     });
+    if (els.entryTheme) {
+      Array.prototype.forEach.call(els.entryTheme.querySelectorAll('.theme-btn'), function (btn) {
+        btn.addEventListener('click', function () {
+          sfxClick();
+          state.theme = btn.dataset.theme;
+          paintEntryTheme();
+          updateHud();
+        });
+      });
+    }
     els.entryName.addEventListener('input', function () {
       state.name = els.entryName.value.trim().slice(0, 10);
       updateHud();
@@ -392,6 +501,17 @@
       b.classList.toggle('is-selected', b.dataset.level === state.level);
     });
   }
+  function paintEntryTheme() {
+    if (!els.entryTheme) return;
+    Array.prototype.forEach.call(els.entryTheme.querySelectorAll('.theme-btn'), function (b) {
+      b.classList.toggle('is-selected', b.dataset.theme === state.theme);
+    });
+  }
+  function paintEntryThemeVisibility() {
+    if (!els.entryThemeField) return;
+    var show = !!(LEVELS[state.level] && LEVELS[state.level].useTheme);
+    els.entryThemeField.classList.toggle('hidden', !show);
+  }
   function setTeam(team, fromEntry) {
     if (team !== '1' && team !== '2') team = '1';
     state.team = team;
@@ -406,21 +526,19 @@
     state.name = (els.entryName.value || '').trim().slice(0, 10);
     state.started = true;
     state.score = 0;
+    state.clearedCards = 0;
     state.combo = 0;
     state.maxCombo = 0;
+    updateComboBadge();
     state.decks = {};
     resetTimer();
     showScreen('game');
-    startRound(0);
-    state.running = true;
-    state.locked = false;
-    startTimer();
     clearFeedback();
     clearInput();
+    startRound(0);
     trackPresence();
     updateHud();
     updateScoreBadges();
-    setTimeout(focusInput, 60);
   }
 
   /* =========================================================
@@ -428,8 +546,22 @@
      ========================================================= */
   function drawWords(lv, rnd) {
     var need = rnd.cols * rnd.rows; // 카드 한 장에 서로 다른 낱말 하나씩
-    var pool = rnd.pool || lv.pool;
-    var key = rnd.pool ? (lv.key + ':' + state.roundIndex) : lv.key;
+    var pool;
+    var key;
+    if (rnd.pool) {
+      pool = rnd.pool;
+      key = lv.key + ':' + state.roundIndex;
+      // 기본 자리 글자 우선 포함(초급 1라운드): 앞의 home개는 반드시 넣고 나머지는 무작위로 채운다
+      if (rnd.home) {
+        var home = pool.slice(0, rnd.home);
+        var rest = shuffle(pool.slice(rnd.home));
+        return shuffle(home.concat(rest.slice(0, Math.max(0, need - home.length))));
+      }
+    } else {
+      var tp = THEME_POOLS[state.theme] || THEME_POOLS.winter;
+      pool = tp[lv.key] || tp.mid;
+      key = lv.key + ':' + state.theme + ':' + state.roundIndex;
+    }
     var deck = state.decks[key];
     if (!deck || deck.length < need) {
       deck = shuffle(pool.slice());
@@ -444,15 +576,19 @@
     state.roundIndex = idx;
     state.roundScore = 0;
     state.matchedPairs = 0;
-    state.firstId = null;
     state.locked = false;
-    state.totalPairs = rnd.pairs;
+    // 모든 난이도: 카드 1장 = 성공 1개(낱말 하나)
+    state.totalPairs = rnd.cols * rnd.rows;
 
     // 1) 낱말: 카드 수만큼 서로 다른 낱말
     var words = drawWords(lv, rnd);
-    // 2) 그림: 짝 수만큼 서로 다른 그림을 골라 두 장씩 똑같이 배정 (그림은 무작위)
-    var pairIcons = shuffle(lv.icons.slice()).slice(0, rnd.pairs);
-    var cardIcons = shuffle(pairIcons.concat(pairIcons));
+    // 2) 그림: 카드마다 귀여운 그림 하나 (난이도별 에셋에서 골고루)
+    var iconPool = lv.icons.slice();
+    var cardIcons = [];
+    for (var ii = 0; ii < words.length; ii++) {
+      if (!iconPool.length) iconPool = lv.icons.slice();
+      cardIcons.push(iconPool.splice(Math.floor(Math.random() * iconPool.length), 1)[0]);
+    }
     var cards = words.map(function (w, i) {
       return { word: w, icon: cardIcons[i], id: i, revealed: false, matched: false };
     });
@@ -464,6 +600,18 @@
     renderGrid();
     updateHud();
     updateScoreBadges();
+    beginRound();
+  }
+
+  /* 모든 난이도 공통: 라운드가 바로 열리고, 낱말을 치면 그 카드가 바로 성공한다 */
+  function beginRound() {
+    state.running = true;
+    state.locked = false;
+    feedback('카드에 적힌 낱말을 타자로 쳐 보세요! 치면 바로 성공이에요.', 'info');
+    if (state.screen === 'game') {
+      startTimer();
+      focusInput();
+    }
   }
 
   function renderGrid() {
@@ -476,9 +624,11 @@
         '<div class="card-face card-front ' + c.color + '"><span class="card-word">' + esc(c.word) + '</span></div>' +
         '<div class="card-face card-back">' +
         '<div class="card-pic"><img src="' + ICON_BASE + c.icon + '.webp" alt="카드 그림" draggable="false"></div>' +
-        '<div class="card-sparkles"><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div>' +
+        '<div class="card-sparkles"><i>⚡</i><i>✦</i><i>⚡</i><i>✦</i></div>' +
         '</div>' +
         '</div>' +
+        '<span class="card-coin"><i>🪙</i>+1</span>' +
+        '<span class="card-plus">+1</span>' +
         '</div>';
     }).join('');
     els.grid.innerHTML = html;
@@ -507,25 +657,14 @@
   function cardEl(id) {
     return els.grid.querySelector('.card[data-id="' + id + '"]');
   }
-  function cardById(id) {
-    for (var i = 0; i < state.cards.length; i++) {
-      if (state.cards[i].id === id) return state.cards[i];
-    }
-    return null;
-  }
-
-  function flipCard(card) {
-    card.revealed = true;
-    var el = cardEl(card.id);
-    if (el) el.classList.add('revealed');
-    sfxFlip();
-  }
 
   /* =========================================================
-     타자 입력 → 카드 뒤집기
+     타자 입력 → 카드 뒤집기 (전 난이도: 치면 바로 성공!)
      ========================================================= */
   var composing = false;
   var enterDownAt = 0;
+  var pendingComposingEnter = false;
+  var composeSubmitAt = 0;
 
   function submitTyped() {
     if (state.screen !== 'game') return;
@@ -540,100 +679,54 @@
       return;
     }
 
-    // 아직 안 뒤집힌 카드 중 같은 낱말 찾기
+    submitSimple(word);
+  }
+
+  /* 낱말을 정확히 치고 Enter → 그 카드 바로 완료(황금별 + 반짝임 + 딩동댕) + 1점 */
+  function submitSimple(word) {
     var target = null;
     for (var i = 0; i < state.cards.length; i++) {
       var c = state.cards[i];
-      if (!c.revealed && !c.matched && c.word === word) { target = c; break; }
+      if (!c.matched && c.word === word) { target = c; break; }
     }
     if (!target) {
-      var isRevealed = state.cards.some(function (c) { return c.revealed && !c.matched && c.word === word; });
-      var isMatched = state.cards.some(function (c) { return c.matched && c.word === word; });
+      var isDone = state.cards.some(function (c) { return c.matched && c.word === word; });
       shakeInput();
       clearInput();
-      if (isRevealed) feedback('이미 뒤집힌 카드예요! 다른 낱말을 쳐 보세요.', 'warn');
-      else if (isMatched) feedback('이미 짝을 맞춘 낱말이에요! 다른 낱말을 쳐 보세요.', 'warn');
+      if (state.combo > 0) { state.combo = 0; updateComboBadge(); }
+      if (isDone) feedback('이미 성공한 낱말이에요! 다른 낱말을 쳐 보세요.', 'warn');
       else feedback('앗, 다시 한 번 쳐 볼까요?', 'bad');
       return;
     }
 
     clearInput();
-    flipCard(target);
-    awardFlip(target);
-
-    if (state.firstId === null) {
-      state.firstId = target.id;
-      feedback('‘' + target.word + '’ 카드를 뒤집었어요! +1점 · 같은 그림을 찾아 낱말을 쳐 보세요.', 'info');
-      updateHud();
-      return;
+    target.matched = true;
+    target.revealed = false;
+    var el = cardEl(target.id);
+    if (el) {
+      el.classList.remove('revealed', 'wrong-glow', 'shake', 'plus-pop');
+      el.classList.add('matched');
+      void el.offsetWidth;
+      el.classList.add('plus-pop');
+      setTimeout(function () { el.classList.remove('plus-pop'); }, 1000);
     }
-
+    sfxMatch();
+    state.matchedPairs += 1;
+    state.clearedCards += 1;
+    state.combo += 1;
+    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+    flashCombo();
+    feedback('성공! 🎉 ‘' + target.word + '’ 카드를 맞혔어요. +1점', 'ok');
+    recordScore(1, target.word, 'clear');
     updateHud();
 
-    var first = cardById(state.firstId);
-    if (first && first.icon === target.icon) {
-      state.locked = true;
-      handleMatch(first, target);
-    } else {
-      state.locked = true;
-      handleMismatch(first, target);
-    }
-  }
-
-  function handleMatch(first, second) {
-    var el1 = cardEl(first.id), el2 = cardEl(second.id);
-
-    setTimeout(function () {
-      if (el1) { el1.classList.remove('revealed', 'wrong-glow'); el1.classList.add('matched'); }
-      if (el2) { el2.classList.remove('revealed', 'wrong-glow'); el2.classList.add('matched'); }
-      first.matched = true; second.matched = true;
-      first.revealed = false; second.revealed = false;
-
-      state.matchedPairs += 1;
-      state.combo += 1;
-      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
-      var bonus = Math.min((state.combo - 1) * 5, 20);
-      var pts = 10 + bonus;
-
-      sfxMatch();
-      var msg = '짝 맞춤! 🎉 +' + pts + '점';
-      if (bonus > 0) msg += ' (콤보 보너스 +' + bonus + ')';
-      if (state.combo >= 3) msg += ' 🔥 ' + state.combo + '콤보!';
-      feedback(msg, 'ok');
-
-      recordScore(pts, second.word, 'match');
-      updateHud();
-
+    if (state.matchedPairs >= state.totalPairs) {
       setTimeout(function () {
-        state.locked = false;
-        state.firstId = null;
-        if (state.matchedPairs >= state.totalPairs) {
-          onRoundClear();
-        } else {
-          focusInput();
-        }
-      }, 420);
-    }, 230);
-  }
-
-  function handleMismatch(first, second) {
-    var el1 = cardEl(first.id), el2 = cardEl(second.id);
-    if (el1) el1.classList.add('wrong-glow');
-    if (el2) el2.classList.add('wrong-glow');
-    sfxWrong();
-    feedback('다른 그림이에요! 0.9초 뒤에 카드가 다시 덮여요.', 'bad');
-
-    setTimeout(function () {
-      if (el1) el1.classList.remove('revealed', 'wrong-glow');
-      if (el2) el2.classList.remove('revealed', 'wrong-glow');
-      if (first) first.revealed = false;
-      if (second) second.revealed = false;
-      state.firstId = null;
-      state.locked = false;
-      state.combo = 0;
-      feedback('다시 기억해 볼까요? 같은 그림을 찾아봐요!', 'info');
+        if (state.running) onRoundClear();
+      }, 450);
+    } else {
       focusInput();
-    }, 900);
+    }
   }
 
   /* =========================================================
@@ -662,7 +755,7 @@
     openModal(
       '<div class="modal-emoji">🎉</div>' +
       '<div class="modal-title">' + (state.roundIndex + 1) + '라운드 클리어!</div>' +
-      '<p class="modal-sub">짝을 모두 맞췄어요. 정말 잘했어요!</p>' +
+      '<p class="modal-sub">낱말을 모두 맞혔어요. 정말 잘했어요!</p>' +
       '<div class="modal-stats">' +
       '<div class="stat"><b>+' + state.roundScore + '</b><span>라운드 점수</span></div>' +
       '<div class="stat"><b>' + state.score + '</b><span>총 점수</span></div>' +
@@ -689,7 +782,7 @@
       '<div class="modal-stats">' +
       '<div class="stat"><b>' + state.score + '</b><span>총 점수</span></div>' +
       '<div class="stat"><b>' + fmtTime(elapsed()) + '</b><span>걸린 시간</span></div>' +
-      '<div class="stat"><b>' + state.maxCombo + '</b><span>최고 콤보</span></div>' +
+      '<div class="stat"><b>' + state.clearedCards + '</b><span>맞힌 카드</span></div>' +
       '</div>' +
       '<div class="modal-btns">' +
       '<button type="button" class="btn-big btn-primary" data-action="restart" data-primary="' + (altBtn ? '0' : '1') + '">다시 도전 🔁</button>' +
@@ -703,13 +796,9 @@
 
   function nextRound() {
     closeModal();
-    startRound(state.roundIndex + 1);
-    state.running = true;
-    state.locked = false;
-    startTimer();
     clearFeedback();
     clearInput();
-    focusInput();
+    startRound(state.roundIndex + 1);
   }
 
   function restartGame(levelKey) {
@@ -717,31 +806,32 @@
     if (levelKey && LEVELS[levelKey]) state.level = levelKey;
     state.score = 0;
     state.roundScore = 0;
+    state.clearedCards = 0;
     state.combo = 0;
     state.maxCombo = 0;
+    updateComboBadge();
     state.decks = {};
-    state.running = true;
-    state.locked = false;
     resetTimer();
-    startRound(0);
-    startTimer();
     clearFeedback();
     clearInput();
-    focusInput();
+    startRound(0);
   }
 
   function goToEntry() {
     closeModal();
     state.running = false;
     state.locked = false;
-    state.firstId = null;
     state.started = false;
+    state.combo = 0;
+    state.maxCombo = 0;
+    updateComboBadge();
     pauseTimer();
     resetTimer();
     clearFeedback();
     clearInput();
     showScreen('entry');
     state.inTeacher = false;
+    paintEntryThemeVisibility();
     trackPresence();
   }
 
@@ -821,29 +911,75 @@
      점수 · HUD
      ========================================================= */
   function bumpBadge(team) {
-    var el = team === '1' ? els.badge1 : els.badge2;
-    if (!el) return;
-    el.classList.remove('bump');
-    void el.offsetWidth;
-    el.classList.add('bump');
+    Array.prototype.forEach.call(document.querySelectorAll('.tug-side.side' + team), function (el) {
+      el.classList.remove('bump');
+      void el.offsetWidth;
+      el.classList.add('bump');
+      setTimeout(function () { el.classList.remove('bump'); }, 420);
+    });
+    var panel = team === '1' ? els.tp1 : els.tp2;
+    if (panel) {
+      panel.classList.remove('score-bump');
+      void panel.offsetWidth;
+      panel.classList.add('score-bump');
+      setTimeout(function () { panel.classList.remove('score-bump'); }, 460);
+    }
+  }
+  function renderTugs() {
+    var s1 = Math.max(0, Number(rt.teamTotals['1']) || 0);
+    var s2 = Math.max(0, Number(rt.teamTotals['2']) || 0);
+    var total = s1 + s2;
+    var p1 = total > 0 ? (s1 / total * 100) : 50;
+    Array.prototype.forEach.call(document.querySelectorAll('.tug'), function (tug) {
+      var side1 = tug.querySelector('.tug-side.side1');
+      var side2 = tug.querySelector('.tug-side.side2');
+      var vs = tug.querySelector('.tug-vs');
+      if (side1) side1.style.width = p1 + '%';
+      if (side2) side2.style.width = (100 - p1) + '%';
+      if (vs) vs.style.left = Math.min(92, Math.max(8, p1)) + '%';
+    });
   }
   function updateScoreBadges() {
-    var b1 = els.badge1.querySelector('b');
-    var b2 = els.badge2.querySelector('b');
-    if (b1) b1.textContent = rt.teamTotals['1'];
-    if (b2) b2.textContent = rt.teamTotals['2'];
+    var s1 = rt.teamTotals['1'];
+    var s2 = rt.teamTotals['2'];
+    Array.prototype.forEach.call(document.querySelectorAll('.tug-score-1'), function (el) { el.textContent = s1; });
+    Array.prototype.forEach.call(document.querySelectorAll('.tug-score-2'), function (el) { el.textContent = s2; });
+    renderTugs();
     if (state.inTeacher) renderTeacherScores();
+  }
+  function updateComboBadge() {
+    var badge = els.comboBadge, cnt = els.comboCount;
+    if (!badge || !cnt) return;
+    cnt.textContent = state.combo;
+    badge.classList.toggle('hot', state.combo >= 3);
+    badge.classList.toggle('zero', state.combo <= 0);
+  }
+  function flashCombo() {
+    updateComboBadge();
+    var badge = els.comboBadge;
+    if (!badge) return;
+    badge.classList.remove('flash', 'pop');
+    void badge.offsetWidth;
+    badge.classList.add(state.combo >= 2 ? 'pop' : 'flash');
+    setTimeout(function () { badge.classList.remove('flash', 'pop'); }, 650);
   }
   function updateHud() {
     var lv = LEVELS[state.level];
+    var rnd = lv.rounds[state.roundIndex];
     els.pillLevel.textContent = lv.name;
     els.pillGrade.textContent = lv.grade;
-    els.pillTheme.textContent = lv.theme;
+    if (lv.useTheme) {
+      var th = THEMES[state.theme] || THEMES.winter;
+      els.pillTheme.textContent = th.chip;
+    } else {
+      els.pillTheme.textContent = (rnd && rnd.theme) || lv.theme;
+    }
     var remain = Math.max(0, state.totalPairs - state.matchedPairs);
-    els.pillRound.textContent = (state.roundIndex + 1) + '라운드 · 남은 짝 ' + remain;
+    els.pillRound.textContent = (state.roundIndex + 1) + '라운드 · 남은 카드 ' + remain;
     els.meChip.textContent = '🙋 ' + TEAM_LABEL[state.team] + ' · ' + displayName();
     paintEntryTeam();
     paintEntryLevel();
+    paintEntryTheme();
   }
 
   /* =========================================================
@@ -981,7 +1117,7 @@
       if (c2 > cur['2']) { cur['2'] = c2; changed = true; }
       // 방송을 놓친 득점도 있으면 마지막 득점 한 줄을 로그에 채워 넣는다(이미 있으면 건너뜀)
       if (p.lt && (c1 > 0 || c2 > 0)) {
-        var act = p.la === 'flip' ? 'flip' : 'match';
+        var act = (p.la === 'flip' || p.la === 'clear') ? p.la : 'match';
         var lkey = [p.id, p.lt, p.lp, act, p.lw || ''].join('|');
         var exists = rt.logs.some(function (l) { return l.key === lkey; });
         if (!exists) {
@@ -1124,10 +1260,7 @@
     updateScoreBadges();
   }
 
-  // 카드를 뒤집은 순간 +1점 (카드 1장당 한 번)
-  function awardFlip(card) {
-    recordScore(1, card && card.word ? card.word : '', 'flip');
-  }
+  // (성공 점수는 submitSimple → recordScore(1, word, 'clear') 에서 바로 반영)
 
   function addLog(p) {
     var entry = {
@@ -1137,7 +1270,7 @@
       points: Number(p.points) || 0,
       word: p.word || '',
       round: p.round || 0,
-      action: p.action === 'flip' ? 'flip' : 'match',
+      action: (p.action === 'flip' || p.action === 'clear') ? p.action : 'match',
       key: [p.id, p.ts, p.points, p.action || 'match', p.word || ''].join('|')
     };
     if (rt.logs.some(function (l) { return l.key === entry.key; })) return; // 같은 점수 기록 중복 방지
@@ -1319,9 +1452,11 @@
     var s2 = rt.teamTotals['2'];
     els.tScore1.textContent = s1;
     els.tScore2.textContent = s2;
-    var max = Math.max(s1, s2);
-    els.tBar1.style.width = s1 > 0 ? Math.max(6, Math.round(s1 / max * 100)) + '%' : '0%';
-    els.tBar2.style.width = s2 > 0 ? Math.max(6, Math.round(s2 / max * 100)) + '%' : '0%';
+    var total = s1 + s2;
+    var p1 = total > 0 ? Math.round(s1 / total * 100) : 50;
+    els.tBar1.style.width = p1 + '%';
+    els.tBar2.style.width = (100 - p1) + '%';
+    if (els.tVsMarker) els.tVsMarker.style.left = Math.min(93, Math.max(7, p1)) + '%';
     var lead = s1 === s2 ? 'tie' : (s1 > s2 ? '1' : '2');
     els.crown1.classList.toggle('show', lead === '1');
     els.crown2.classList.toggle('show', lead === '2');
@@ -1375,12 +1510,14 @@
     }
     els.tLog.innerHTML = rt.logs.map(function (log, idx) {
       var isFlip = log.action === 'flip';
-      return '<li class="' + (isFlip ? 'log-flip' : 'log-match') + (idx === 0 && newEntry ? ' log-new' : '') + '">' +
+      var isClear = log.action === 'clear';
+      var actCls = isClear ? 'log-clear' : (isFlip ? 'log-flip' : 'log-match');
+      return '<li class="' + actCls + (idx === 0 && newEntry ? ' log-new' : '') + '">' +
         '<span class="log-time">' + nowStampFor(log.ts) + '</span>' +
         '<span class="log-team ' + (log.team === '1' ? 't1' : 't2') + '">' + TEAM_LABEL[log.team] + '</span>' +
         '<span class="log-name">' + esc(log.name) + '</span>' +
         (log.word ? '<span class="log-word">‘' + esc(log.word) + '’</span>' : '') +
-        '<span class="log-act ' + (isFlip ? 'act-flip' : 'act-match') + '">' + (isFlip ? '뒤집기' : '짝 맞춤!') + '</span>' +
+        '<span class="log-act ' + (isClear ? 'act-clear' : (isFlip ? 'act-flip' : 'act-match')) + '">' + (isClear ? '성공!' : (isFlip ? '뒤집기' : '짝 맞춤!')) + '</span>' +
         '<span class="log-pts">+' + log.points + '점</span>' +
         '</li>';
     }).join('');
@@ -1458,23 +1595,43 @@
      게임 화면 이벤트
      ========================================================= */
   function wireGame() {
-    // 한글 IME 조합 중 Enter 중복 처리
+    // 한글 IME 조합 중 Enter 처리 (1자모 'ㅁ' 처럼 한 글자만 조합 중일 때도 Enter 한 번으로 바로 성공)
     els.typeInput.addEventListener('compositionstart', function () { composing = true; });
-    els.typeInput.addEventListener('compositionend', function () { composing = false; });
+    els.typeInput.addEventListener('compositionend', function () {
+      composing = false;
+      if (!pendingComposingEnter) return;
+      pendingComposingEnter = false;
+      composeSubmitAt = performance.now();
+      // 조합 확정 직후 입력값이 반영된 다음 틱에 제출 (keyup이 먼저 오면 keyup에서 처리하고 여기서는 건너뜀)
+      setTimeout(function () {
+        if (!composeSubmitAt) return;
+        composeSubmitAt = 0;
+        enterDownAt = performance.now();
+        submitTyped();
+      }, 0);
+    });
     els.typeInput.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter') return;
       if (e.repeat) { e.preventDefault(); return; }
-      if (e.isComposing || composing || e.keyCode === 229) return; // 조합 확정용 Enter는 여기서 처리하지 않음
+      if (e.isComposing || composing || e.keyCode === 229) { pendingComposingEnter = true; return; } // 조합 확정용 Enter
       e.preventDefault();
       enterDownAt = performance.now();
       submitTyped();
     });
     // 한글 IME는 Enter로 조합을 확정한다: keydown(조합 중) → compositionend → keyup(Enter)
-    // keyup에서 한 번만 제출해 "Enter 한 번"으로 바로 뒤집히게 한다 (중복 제출 방지)
+    // compositionend 또는 keyup 중 먼저 오는 쪽에서 "한 번만" 제출한다 (중복·유실 방지)
     els.typeInput.addEventListener('keyup', function (e) {
       if (e.key !== 'Enter') return;
+      pendingComposingEnter = false;
       if (e.isComposing || composing) return;
-      if (performance.now() - enterDownAt < 300) return; // keydown에서 이미 처리됨
+      if (composeSubmitAt) {
+        composeSubmitAt = 0;
+        e.preventDefault();
+        enterDownAt = performance.now();
+        submitTyped();
+        return;
+      }
+      if (performance.now() - enterDownAt < 300) return; // 이미 처리됨
       e.preventDefault();
       submitTyped();
     });
@@ -1549,8 +1706,11 @@
 
     paintEntryTeam();
     paintEntryLevel();
+    paintEntryTheme();
+    paintEntryThemeVisibility();
     updateHud();
     updateScoreBadges();
+    updateComboBadge();
 
     if (START_AS_TEACHER) {
       state.inTeacher = true;
