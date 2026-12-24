@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FBF2DF">
+  <title>타자 카드 뒤집기</title>
+  <link rel="icon" href="assets/icons/penguin.webp" type="image/webp">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- 장식 배경 (눈송이·별·점) -->
+  <div id="bg-deco" aria-hidden="true"></div>
+
+  <!-- ================= 입장 화면 ================= -->
+  <section id="entry-screen" class="screen entry-screen">
+    <div class="entry-card">
+      <div class="entry-head">
+        <div class="logo logo-lg" aria-label="타자 카드 뒤집기">
+          <span class="logo-w lw-red">타자</span>
+          <span class="logo-w lw-orange">카드</span>
+          <span class="logo-w lw-blue">뒤집기</span>
+          <img class="logo-snowman" src="assets/icons/snowman.webp" alt="">
+        </div>
+        <p class="entry-sub">카드에 적힌 <b>낱말을 타자로 치고</b> Enter!<br>같은 그림 두 장을 찾으면 <b>짝 맞춤 성공</b>이에요.</p>
+      </div>
+
+      <div class="entry-form">
+        <div class="choice-group">
+          <span class="field-label">어느 분단으로 참여할까요? <em>(눌러서 골라 주세요)</em></span>
+          <div class="team-picker" id="entry-team" role="group" aria-label="분단 선택">
+            <button type="button" class="team-btn team-btn-1 is-selected" data-team="1">
+              <span class="team-btn-emoji">🩷</span>
+              <span class="team-btn-name">1분단</span>
+              <span class="team-btn-desc">분단 대결 참여</span>
+              <span class="team-btn-check">✓ 선택됨</span>
+            </button>
+            <button type="button" class="team-btn team-btn-2" data-team="2">
+              <span class="team-btn-emoji">💚</span>
+              <span class="team-btn-name">2분단</span>
+              <span class="team-btn-desc">분단 대결 참여</span>
+              <span class="team-btn-check">✓ 선택됨</span>
+            </button>
+            <button type="button" class="team-btn team-btn-solo" data-team="solo">
+              <span class="team-btn-emoji">🙌</span>
+              <span class="team-btn-name">혼자</span>
+              <span class="team-btn-desc">혼자서 연습해요</span>
+              <span class="team-btn-check">✓ 선택됨</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="entry-row">
+          <label class="field field-name">
+            <span class="field-label">이름 <em>(선택 · 비워도 괜찮아요)</em></span>
+            <input id="entry-name" class="entry-input" type="text" maxlength="10" placeholder="예: 민준" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </label>
+          <div class="field field-level">
+            <span class="field-label">난이도</span>
+            <div class="level-picker" id="entry-level" role="group" aria-label="난이도 선택">
+              <button type="button" class="level-btn is-selected" data-level="easy">
+                <b>초급</b><small>1~2학년</small>
+              </button>
+              <button type="button" class="level-btn" data-level="mid">
+                <b>중급</b><small>3~4학년</small>
+              </button>
+              <button type="button" class="level-btn" data-level="hard">
+                <b>고급</b><small>5~6학년</small>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="btn-start" class="btn-start">게임 시작! <span class="btn-start-arrow">▶</span></button>
+
+        <div class="entry-foot">
+          <span class="entry-foot-info">방 코드 <b id="entry-room">1225</b> · 같은 방 친구들과 <b>실시간 점수 대결</b></span>
+          <button type="button" id="btn-entry-teacher" class="link-btn">👩‍🏫 선생님 판 열기</button>
+        </div>
+        <p class="entry-note">창을 닫거나 새로고침하면 점수와 진행도가 처음부터 시작돼요.</p>
+      </div>
+    </div>
+
+    <div class="teacher-wrap teacher-entry" aria-hidden="true">
+      <div class="teacher-bubble">❤️</div>
+      <img class="teacher-corner" src="assets/teacher.webp" alt="">
+    </div>
+  </section>
+
+  <!-- ================= 게임 화면 ================= -->
+  <section id="game-screen" class="screen game-screen hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="logo logo-sm" aria-label="타자 카드 뒤집기">
+          <span class="logo-w lw-red">타자</span>
+          <span class="logo-w lw-orange">카드</span>
+          <span class="logo-w lw-blue">뒤집기</span>
+          <img class="logo-snowman" src="assets/icons/snowman.webp" alt="">
+        </div>
+      </div>
+      <div class="topbar-mid">
+        <span class="pill pill-level" id="pill-level">초급</span>
+        <span class="pill pill-grade" id="pill-grade">1~2학년</span>
+        <span class="pill pill-theme" id="pill-theme">❄ 쉬운 낱말</span>
+        <span class="pill pill-round" id="pill-round">1라운드 · 남은 짝 3</span>
+      </div>
+      <div class="topbar-right">
+        <span class="score-badge badge-1" id="badge-score-1">1분단 <b>0</b>점</span>
+        <span class="score-badge badge-2" id="badge-score-2">2분단 <b>0</b>점</span>
+        <span class="pill pill-people" id="pill-people" title="같은 방 접속 인원">👥 1명</span>
+        <span class="timer" title="경과 시간">
+          <svg class="timer-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="#FFE9A8" stroke="#E2A93B" stroke-width="2.4"/><path d="M12 8.5V13l3 2" fill="none" stroke="#8A5A22" stroke-width="2.2" stroke-linecap="round"/><path d="M9.5 2.8h5" stroke="#E2A93B" stroke-width="2.4" stroke-linecap="round"/><path d="M12 2.8v2.2" stroke="#E2A93B" stroke-width="2.4" stroke-linecap="round"/></svg>
+          <b id="timer-text">00:00</b>
+        </span>
+        <button type="button" class="icon-btn" id="btn-sound" title="효과음 켜기 / 끄기" aria-label="효과음 켜기 또는 끄기">🔊</button>
+        <button type="button" class="icon-btn icon-btn-teacher" id="btn-teacher" title="선생님 판 보기" aria-label="선생님 판 보기">👩‍🏫</button>
+      </div>
+    </header>
+
+    <main class="board-wrap">
+      <div class="board">
+        <div class="board-inner" id="card-grid"></div>
+      </div>
+    </main>
+
+    <footer class="inputbar">
+      <div class="inputbar-side inputbar-left">
+        <span class="me-chip" id="me-chip">🙋 1분단 · 친구</span>
+        <button type="button" class="mini-btn" id="btn-switch">분단 바꾸기</button>
+      </div>
+      <div class="input-zone">
+        <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+        <div class="input-box" id="input-box">
+          <input id="type-input" class="type-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="카드에 적힌 낱말을 치고 Enter!" aria-label="낱말 입력">
+          <button type="button" id="btn-enter" class="btn-enter">Enter ↵</button>
+        </div>
+      </div>
+      <div class="inputbar-side inputbar-right"></div>
+    </footer>
+
+    <div class="teacher-wrap teacher-game" aria-hidden="true">
+      <div class="teacher-bubble">❤️</div>
+      <img class="teacher-corner" src="assets/teacher.webp" alt="">
+    </div>
+  </section>
+
+  <!-- ================= 선생님 판 ================= -->
+  <section id="teacher-screen" class="screen teacher-screen hidden">
+    <header class="topbar teacher-topbar">
+      <div class="topbar-left">
+        <div class="logo logo-sm" aria-label="타자 카드 뒤집기">
+          <span class="logo-w lw-red">타자</span>
+          <span class="logo-w lw-orange">카드</span>
+          <span class="logo-w lw-blue">뒤집기</span>
+        </div>
+        <span class="teacher-tag">👩‍🏫 선생님 판</span>
+      </div>
+      <div class="topbar-mid">
+        <span class="pill pill-room">방 코드 <b id="t-room">1225</b></span>
+        <span class="pill pill-conn" id="t-conn">🟡 연결 중...</span>
+        <span class="pill pill-people" id="t-people">👥 접속 0명</span>
+      </div>
+      <div class="topbar-right">
+        <button type="button" class="btn-reset" id="btn-reset">🔄 점수 초기화</button>
+        <button type="button" class="icon-btn" id="btn-t-student" title="학생 화면으로 돌아가기" aria-label="학생 화면으로 돌아가기">🎮</button>
+      </div>
+    </header>
+
+    <main class="teacher-main">
+      <section class="scoreboard" aria-label="분단별 점수판">
+        <div class="team-panel team-panel-1" id="tp-1">
+          <div class="team-head">
+            <span class="team-name">🩷 1분단</span>
+            <span class="team-crown" id="crown-1" aria-hidden="true">👑</span>
+          </div>
+          <div class="team-score"><b id="t-score-1">0</b><span>점</span></div>
+          <div class="bar-track"><div class="bar-fill bar-1" id="t-bar-1"></div></div>
+          <div class="team-sub" id="t-sub-1">참여 0명</div>
+        </div>
+
+        <div class="vs-block">
+          <div class="vs-circle">VS</div>
+          <div class="lead-msg" id="t-lead">아직 점수가 없어요. 곧 시작해요!</div>
+        </div>
+
+        <div class="team-panel team-panel-2" id="tp-2">
+          <div class="team-head">
+            <span class="team-name">💚 2분단</span>
+            <span class="team-crown" id="crown-2" aria-hidden="true">👑</span>
+          </div>
+          <div class="team-score"><b id="t-score-2">0</b><span>점</span></div>
+          <div class="bar-track"><div class="bar-fill bar-2" id="t-bar-2"></div></div>
+          <div class="team-sub" id="t-sub-2">참여 0명</div>
+        </div>
+      </section>
+
+      <section class="teacher-lower">
+        <div class="panel log-panel">
+          <h3>⚡ 최근 점수 기록</h3>
+          <ul id="t-log" class="log-list">
+            <li class="log-empty">아직 점수가 낸 친구가 없어요. 점수가 들어오면 여기에 표시돼요!</li>
+          </ul>
+        </div>
+        <div class="panel students-panel">
+          <h3>👥 접속 중인 친구들 <span class="h-count" id="t-student-count">0명</span></h3>
+          <div id="t-students" class="student-chips">
+            <span class="student-empty">같은 방에 접속한 친구가 없어요.</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <!-- ================= 모달 ================= -->
+  <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card" id="modal-card"></div>
+  </div>
+
+  <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

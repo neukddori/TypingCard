@@ -1,0 +1,1364 @@
+/* =========================================================
+   타자 카드 뒤집기 — app.js
+   - 마우스 클릭으로는 카드가 뒤집히지 않음 (타자 + Enter 로만!)
+   - 초급 / 중급 / 고급 × 3라운드
+   - Supabase Realtime Broadcast + Presence (1분단 vs 2분단)
+   - 연결 실패 · 오프라인에서도 혼자 플레이 100% 동작
+   - localStorage 사용 안 함 (새로고침 시 완전 초기화)
+   ========================================================= */
+(function () {
+  'use strict';
+
+  /* ---------------- 기본 설정 ---------------- */
+  var SUPABASE_URL = 'https://eufusduqrzgejwvkxlxh.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_qSYxfWPM9YTeKIP_Ct2mQg_UM_v7cZr';
+  var SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+  var CHANNEL_PREFIX = 'typing-card-flip-room-';
+
+  var qs = new URLSearchParams(location.search);
+  var ROOM = (qs.get('room') || '1225').replace(/[^0-9A-Za-z_-]/g, '').slice(0, 24) || '1225';
+  var START_AS_TEACHER = qs.get('role') === 'teacher';
+
+  var TEAM_LABEL = { '1': '1분단', '2': '2분단', 'solo': '혼자' };
+  var CARD_COLORS = ['c-sky', 'c-peach', 'c-mint', 'c-lav', 'c-orange'];
+  var ICON_BASE = 'assets/icons/';
+
+  /* ---------------- 그림 에셋 목록 (뒷면 그림 · 난이도별로 고르게) ---------------- */
+  var ICONS_EASY = ['scissors', 'butterfly', 'squirrel', 'star', 'snow', 'tangerine', 'apple', 'hat', 'milk', 'tree',
+    'sky', 'cloud', 'rabbit', 'duck', 'snowman', 'puppy', 'cat', 'strawberry', 'banana', 'mittens', 'scarf', 'starlight',
+    'gift', 'sled', 'penguin'];
+  var ICONS_MID = ICONS_EASY.concat(['winter_vacation', 'sweet_potato', 'traffic_light', 'library', 'rainbow', 'computer',
+    'airplane', 'bicycle', 'bungeoppang', 'walnut_cake', 'skate', 'christmas', 'snowball_fight', 'calendar',
+    'pencil_sharpener', 'eraser', 'timetable', 'playground', 'cafeteria', 'teacher', 'music_room', 'art_room',
+    'pine_tree', 'train', 'sunflower', 'watermelon_punch', 'rocket', 'robot_arm', 'firefly']);
+  var ICONS_HARD = ICONS_MID.concat(['ai', 'global_warming', 'info_security', 'algorithm', 'digital_citizen', 'climate_crisis',
+    'carbon_neutral', 'renewable_energy', 'smart_farm', 'space_station', 'solar_system', 'photosynthesis', 'pythagoras',
+    'king_sejong', 'hunminjeongeum', 'independence', 'heritage', 'astronomy', 'microscope', 'programming', 'data_analysis',
+    'block_coding', 'cyber_etiquette', 'copyright', 'media_literacy', 'sustainability', 'ecosystem', 'endangered',
+    'ocean_trash', 'olympic', 'baekdu', 'hallasan', 'gyeongbokgung', 'cheomseongdae', 'hangul_love']);
+
+  /* ---------------- 난이도 · 라운드 ---------------- */
+  var EASY_ROUNDS = [
+    { cols: 3, rows: 2, pairs: 3, pool: ['가', '나', '다', '별', '눈', '귤'] },
+    { cols: 4, rows: 2, pairs: 4, pool: ['사과', '모자', '우유', '나무', '하늘', '구름', '토끼', '오리'] },
+    { cols: 4, rows: 3, pairs: 6, pool: ['눈사람', '강아지', '고양이', '펭귄', '사과', '딸기', '바나나', '장갑', '목도리', '별빛', '선물', '썰매'] }
+  ];
+  var MID_POOL = ['겨울방학', '고구마', '신호등', '도서관', '무지개', '컴퓨터', '비행기', '자전거', '붕어빵', '호두과자',
+    '스케이트', '크리스마스', '눈싸움', '달력', '연필깎이', '지우개', '시간표', '운동장', '급식실', '선생님',
+    '음악실', '미술실', '소나무', '다람쥐', '기차여행', '해바라기', '수박화채', '우주선', '로봇팔', '반딧불이'];
+  var HARD_POOL = ['인공지능', '지구온난화', '정보보안', '알고리즘', '디지털시민', '기후위기', '탄소중립', '재생에너지',
+    '스마트팜', '우주정거장', '태양계행성', '광합성작용', '피타고라스', '세종대왕', '훈민정음', '독립운동가',
+    '문화유산', '천문관측', '현미경관찰', '프로그래밍', '데이터분석', '블록코딩', '사이버예절', '저작권보호',
+    '미디어리터러시', '지속가능발전', '생태계보전', '멸종위기종', '해양쓰레기', '올림픽정신', '백두산천지',
+    '한라산정상', '경복궁근정전', '첨성대야경', '한글사랑'];
+
+  var LEVELS = {
+    easy: { key: 'easy', name: '초급', grade: '1~2학년', theme: '❄ 쉬운 낱말', next: 'mid', icons: ICONS_EASY, rounds: EASY_ROUNDS },
+    mid: { key: 'mid', name: '중급', grade: '3~4학년', theme: '🎒 교과 낱말', next: 'hard', pool: MID_POOL, icons: ICONS_MID,
+      rounds: [{ cols: 4, rows: 3, pairs: 6 }, { cols: 4, rows: 4, pairs: 8 }, { cols: 5, rows: 4, pairs: 10 }] },
+    hard: { key: 'hard', name: '고급', grade: '5~6학년', theme: '🚀 도전 낱말', next: null, pool: HARD_POOL, icons: ICONS_HARD,
+      rounds: [{ cols: 5, rows: 4, pairs: 10 }, { cols: 6, rows: 4, pairs: 12 }, { cols: 6, rows: 5, pairs: 15 }] }
+  };
+  var LEVEL_CODES = ['easy', 'mid', 'hard'];
+
+  /* ---------------- 유틸 ---------------- */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+  function fmtTime(ms) {
+    var total = Math.max(0, Math.floor(ms / 1000));
+    var m = Math.floor(total / 60);
+    var s = total % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function nowStamp() {
+    var d = new Date();
+    var h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error('timeout')); }, ms);
+      promise.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  /* ---------------- DOM ---------------- */
+  var els = {
+    entryScreen: $('entry-screen'), gameScreen: $('game-screen'), teacherScreen: $('teacher-screen'),
+    entryTeam: $('entry-team'), entryLevel: $('entry-level'), entryName: $('entry-name'),
+    btnStart: $('btn-start'), entryRoom: $('entry-room'), btnEntryTeacher: $('btn-entry-teacher'),
+    pillLevel: $('pill-level'), pillGrade: $('pill-grade'), pillTheme: $('pill-theme'), pillRound: $('pill-round'),
+    pillPeople: $('pill-people'),
+    badge1: $('badge-score-1'), badge2: $('badge-score-2'),
+    timerText: $('timer-text'), btnSound: $('btn-sound'), btnTeacher: $('btn-teacher'),
+    grid: $('card-grid'), feedback: $('feedback'), inputBox: $('input-box'), typeInput: $('type-input'),
+    btnEnter: $('btn-enter'), meChip: $('me-chip'), btnSwitch: $('btn-switch'),
+    modalRoot: $('modal-root'), modalCard: $('modal-card'), toast: $('toast'),
+    confetti: $('confetti-layer'), bgDeco: $('bg-deco'),
+    tRoom: $('t-room'), tConn: $('t-conn'), tPeople: $('t-people'), btnReset: $('btn-reset'), btnTStudent: $('btn-t-student'),
+    tScore1: $('t-score-1'), tScore2: $('t-score-2'), tBar1: $('t-bar-1'), tBar2: $('t-bar-2'),
+    tSub1: $('t-sub-1'), tSub2: $('t-sub-2'), crown1: $('crown-1'), crown2: $('crown-2'),
+    tp1: $('tp-1'), tp2: $('tp-2'), tLead: $('t-lead'), tLog: $('t-log'),
+    tStudents: $('t-students'), tStudentCount: $('t-student-count')
+  };
+
+  /* ---------------- 상태 ---------------- */
+  var state = {
+    screen: 'entry',
+    inTeacher: false,
+    started: false,
+    running: false,
+    locked: false,
+    name: '',
+    team: '1',
+    level: 'easy',
+    roundIndex: 0,
+    cards: [],
+    firstId: null,
+    combo: 0,
+    maxCombo: 0,
+    score: 0,
+    roundScore: 0,
+    matchedPairs: 0,
+    totalPairs: 0,
+    decks: {},
+    sound: true,
+    modalOpen: false,
+    feedbackTimer: null,
+    toastTimer: null
+  };
+
+  var timer = { running: false, startedAt: 0, accum: 0, id: null };
+
+  /* ---------------- 실시간 상태 ---------------- */
+  var myId = 'u-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  var rt = {
+    client: null,
+    channel: null,
+    status: 'connecting',   // connecting | online | offline
+    retry: 0,
+    reconnectTimer: null,
+    initAttempts: 0,
+    teamTotals: { '1': 0, '2': 0 },
+    logs: [],
+    presence: []
+  };
+
+  /* =========================================================
+     배경 장식
+     ========================================================= */
+  function buildDeco() {
+    var frag = document.createDocumentFragment();
+    var snowflakeSVG = '<svg viewBox="0 0 64 64" fill="none" stroke="#BCDCF3" stroke-width="4.2" stroke-linecap="round">' +
+      '<path d="M32 5v54M8.6 18.5l46.8 27M55.4 18.5L8.6 45.5"/>' +
+      '<path d="M32 13l-5.2-5.2M32 13l5.2-5.2M32 51l-5.2 5.2M32 51l5.2 5.2"/>' +
+      '<path d="M15.5 16.5l-1.6-6.6M15.5 16.5l6.6-1.6M48.5 16.5l1.6-6.6M48.5 16.5l-6.6-1.6"/>' +
+      '<path d="M15.5 47.5l-1.6 6.6M15.5 47.5l6.6 1.6M48.5 47.5l1.6 6.6M48.5 47.5l-6.6 1.6"/></svg>';
+    var starSVG = '<svg viewBox="0 0 32 32"><path d="M16 1.5c1.5 8 5.5 12 14.5 14.5-9 2.5-13 6.5-14.5 14.5-1.5-8-5.5-12-14.5-14.5 9-2.5 13-6.5 14.5-14.5z" fill="#FFD45E" stroke="#EFB33C" stroke-width="1.6"/></svg>';
+
+    var snows = [
+      { x: 1.5, y: 24, s: 74, d: 0 }, { x: 95.5, y: 20, s: 86, d: 1.2 },
+      { x: 2.5, y: 70, s: 62, d: .6 }, { x: 93, y: 74, s: 58, d: 1.8 },
+      { x: 44, y: 2, s: 38, d: .9 }
+    ];
+    snows.forEach(function (p) {
+      var el = document.createElement('div');
+      el.className = 'deco deco-snow';
+      el.style.cssText = 'left:' + p.x + '%;top:' + p.y + '%;width:' + p.s + 'px;height:' + p.s + 'px;--rot:' + (p.x % 30 - 10) + 'deg;animation-delay:' + p.d + 's;opacity:.8';
+      el.innerHTML = snowflakeSVG;
+      frag.appendChild(el);
+    });
+    var stars = [
+      { x: 87, y: 25, s: 34, d: 0 }, { x: 7, y: 89, s: 30, d: .8 }, { x: 80, y: 93, s: 24, d: 1.5 },
+      { x: 37, y: 9, s: 20, d: .4 }, { x: 92, y: 52, s: 22, d: 1.1 }, { x: 3, y: 12, s: 22, d: .2 }
+    ];
+    stars.forEach(function (p) {
+      var el = document.createElement('div');
+      el.className = 'deco deco-star';
+      el.style.cssText = 'left:' + p.x + '%;top:' + p.y + '%;width:' + p.s + 'px;height:' + p.s + 'px;--rot:' + ((p.x * 3) % 30 - 15) + 'deg;animation-delay:' + p.d + 's';
+      el.innerHTML = starSVG;
+      frag.appendChild(el);
+    });
+    var dots = [
+      [11, 16, 7], [22, 7, 5], [64, 5, 6], [78, 19, 5], [90, 35, 6], [97, 44, 5], [4, 44, 6], [13, 58, 5],
+      [88, 64, 6], [76, 86, 5], [28, 93, 6], [55, 95, 5], [19, 78, 4], [69, 90, 4], [40, 20, 4], [58, 12, 4],
+      [93, 10, 5], [6, 34, 4]
+    ];
+    dots.forEach(function (d, i) {
+      var el = document.createElement('div');
+      el.className = 'deco deco-dot';
+      el.style.cssText = 'left:' + d[0] + '%;top:' + d[1] + '%;width:' + d[2] + 'px;height:' + d[2] + 'px;animation-delay:' + (i * .25 % 3) + 's;opacity:.75';
+      frag.appendChild(el);
+    });
+    els.bgDeco.appendChild(frag);
+  }
+
+  /* =========================================================
+     사운드 (Web Audio API · 외부 파일 없음)
+     ========================================================= */
+  var audio = { ctx: null };
+  function ensureAudio() {
+    try {
+      if (!audio.ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audio.ctx = new AC();
+      }
+      if (audio.ctx.state === 'suspended') audio.ctx.resume();
+      return audio.ctx;
+    } catch (e) { return null; }
+  }
+  function tone(freq, startOffset, dur, type, gainVal, slideTo) {
+    if (!state.sound) return;
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      var t0 = ctx.currentTime + startOffset;
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gainVal || 0.12, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + dur + 0.03);
+    } catch (e) { /* ignore */ }
+  }
+  function sfxClick() { tone(880, 0, 0.06, 'triangle', 0.05); }
+  function sfxFlip() { tone(620, 0, 0.09, 'triangle', 0.1, 900); tone(1240, 0.03, 0.05, 'sine', 0.035); }
+  function sfxMatch() {
+    tone(1046.5, 0, 0.14, 'sine', 0.13);
+    tone(1318.5, 0.1, 0.16, 'sine', 0.13);
+    tone(1568, 0.2, 0.3, 'sine', 0.14);
+    tone(2093, 0.2, 0.3, 'triangle', 0.045);
+  }
+  function sfxWrong() { tone(233, 0, 0.2, 'sawtooth', 0.06, 150); tone(196, 0.12, 0.22, 'triangle', 0.07, 130); }
+  function sfxRoundClear() {
+    var notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093];
+    notes.forEach(function (n, i) { tone(n, i * 0.1, 0.28, 'triangle', 0.11); tone(n * 2, i * 0.1, 0.16, 'sine', 0.035); });
+  }
+
+  /* =========================================================
+     타이머
+     ========================================================= */
+  function elapsed() { return timer.accum + (timer.running ? performance.now() - timer.startedAt : 0); }
+  function paintTimer() { els.timerText.textContent = fmtTime(elapsed()); }
+  function startTimer() {
+    if (timer.running) return;
+    timer.startedAt = performance.now();
+    timer.running = true;
+    clearInterval(timer.id);
+    timer.id = setInterval(paintTimer, 200);
+    paintTimer();
+  }
+  function pauseTimer() {
+    if (!timer.running) return;
+    timer.accum += performance.now() - timer.startedAt;
+    timer.running = false;
+    clearInterval(timer.id);
+    timer.id = null;
+    paintTimer();
+  }
+  function resetTimer() {
+    clearInterval(timer.id);
+    timer.id = null;
+    timer.running = false;
+    timer.accum = 0;
+    timer.startedAt = 0;
+    paintTimer();
+  }
+
+  /* =========================================================
+     피드백 · 토스트 · 흔들림
+     ========================================================= */
+  function feedback(text, kind) {
+    var el = els.feedback;
+    el.textContent = text;
+    el.className = 'feedback show ' + (kind || 'info');
+    clearTimeout(state.feedbackTimer);
+    state.feedbackTimer = setTimeout(function () { el.className = 'feedback ' + (kind || 'info'); }, 2600);
+  }
+  function clearFeedback() {
+    clearTimeout(state.feedbackTimer);
+    els.feedback.className = 'feedback';
+  }
+  function shakeInput() {
+    els.inputBox.classList.remove('shake');
+    void els.inputBox.offsetWidth;
+    els.inputBox.classList.add('shake');
+    setTimeout(function () { els.inputBox.classList.remove('shake'); }, 380);
+  }
+  function clearInput() {
+    els.typeInput.value = '';
+  }
+  function toast(text) {
+    els.toast.textContent = text;
+    els.toast.classList.remove('hidden');
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () { els.toast.classList.add('hidden'); }, 2800);
+  }
+  function focusInput() {
+    if (state.screen !== 'game') return;
+    try { els.typeInput.focus({ preventScroll: true }); } catch (e) { els.typeInput.focus(); }
+  }
+
+  /* =========================================================
+     화면 전환
+     ========================================================= */
+  function showScreen(name) {
+    state.screen = name;
+    els.entryScreen.classList.toggle('hidden', name !== 'entry');
+    els.gameScreen.classList.toggle('hidden', name !== 'game');
+    els.teacherScreen.classList.toggle('hidden', name !== 'teacher');
+    if (name !== 'game') {
+      try { els.typeInput.blur(); } catch (e) {}
+    }
+  }
+
+  /* =========================================================
+     이름 · 표시 도우미
+     ========================================================= */
+  function displayName() {
+    if (state.name) return state.name.slice(0, 10);
+    return state.team === 'solo' ? '혼자 연습' : (TEAM_LABEL[state.team] + ' 친구');
+  }
+
+  /* =========================================================
+     입장 화면
+     ========================================================= */
+  function wireEntry() {
+    els.entryRoom.textContent = ROOM;
+    Array.prototype.forEach.call(els.entryTeam.querySelectorAll('.team-btn'), function (btn) {
+      btn.addEventListener('click', function () {
+        sfxClick();
+        setTeam(btn.dataset.team, true);
+      });
+    });
+    Array.prototype.forEach.call(els.entryLevel.querySelectorAll('.level-btn'), function (btn) {
+      btn.addEventListener('click', function () {
+        sfxClick();
+        state.level = btn.dataset.level;
+        paintEntryLevel();
+        updateHud();
+      });
+    });
+    els.entryName.addEventListener('input', function () {
+      state.name = els.entryName.value.trim().slice(0, 10);
+      updateHud();
+      scheduleTrackPresence();
+    });
+    els.entryName.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault();
+        startGameFromEntry();
+      }
+    });
+    els.btnStart.addEventListener('click', startGameFromEntry);
+    els.btnEntryTeacher.addEventListener('click', function () { sfxClick(); enterTeacherView(); });
+  }
+
+  function paintEntryTeam() {
+    Array.prototype.forEach.call(els.entryTeam.querySelectorAll('.team-btn'), function (b) {
+      b.classList.toggle('is-selected', b.dataset.team === state.team);
+    });
+  }
+  function paintEntryLevel() {
+    Array.prototype.forEach.call(els.entryLevel.querySelectorAll('.level-btn'), function (b) {
+      b.classList.toggle('is-selected', b.dataset.level === state.level);
+    });
+  }
+  function setTeam(team, fromEntry) {
+    if (team !== '1' && team !== '2' && team !== 'solo') team = '1';
+    state.team = team;
+    paintEntryTeam();
+    updateHud();
+    scheduleTrackPresence();
+  }
+
+  function startGameFromEntry() {
+    ensureAudio();
+    sfxClick();
+    state.name = (els.entryName.value || '').trim().slice(0, 10);
+    state.started = true;
+    state.score = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.decks = {};
+    resetTimer();
+    showScreen('game');
+    startRound(0);
+    state.running = true;
+    state.locked = false;
+    startTimer();
+    clearFeedback();
+    clearInput();
+    trackPresence();
+    updateHud();
+    updateScoreBadges();
+    setTimeout(focusInput, 60);
+  }
+
+  /* =========================================================
+     라운드 · 카드 만들기
+     ========================================================= */
+  function drawWords(lv, rnd) {
+    var need = rnd.cols * rnd.rows; // 카드 한 장에 서로 다른 낱말 하나씩
+    var pool = rnd.pool || lv.pool;
+    var key = rnd.pool ? (lv.key + ':' + state.roundIndex) : lv.key;
+    var deck = state.decks[key];
+    if (!deck || deck.length < need) {
+      deck = shuffle(pool.slice());
+      state.decks[key] = deck;
+    }
+    return deck.splice(0, need);
+  }
+
+  function startRound(idx) {
+    var lv = LEVELS[state.level];
+    var rnd = lv.rounds[idx];
+    state.roundIndex = idx;
+    state.roundScore = 0;
+    state.matchedPairs = 0;
+    state.firstId = null;
+    state.locked = false;
+    state.totalPairs = rnd.pairs;
+
+    // 1) 낱말: 카드 수만큼 서로 다른 낱말
+    var words = drawWords(lv, rnd);
+    // 2) 그림: 짝 수만큼 서로 다른 그림을 골라 두 장씩 똑같이 배정 (그림은 무작위)
+    var pairIcons = shuffle(lv.icons.slice()).slice(0, rnd.pairs);
+    var cardIcons = shuffle(pairIcons.concat(pairIcons));
+    var cards = words.map(function (w, i) {
+      return { word: w, icon: cardIcons[i], id: i, revealed: false, matched: false };
+    });
+    cards.forEach(function (c, i) {
+      var row = Math.floor(i / rnd.cols);
+      c.color = CARD_COLORS[(i + row * 2) % CARD_COLORS.length];
+    });
+    state.cards = cards;
+    renderGrid();
+    updateHud();
+    updateScoreBadges();
+  }
+
+  function renderGrid() {
+    var rnd = LEVELS[state.level].rounds[state.roundIndex];
+    els.grid.style.setProperty('--cols', rnd.cols);
+    els.grid.style.setProperty('--rows', rnd.rows);
+    var html = state.cards.map(function (c) {
+      return '<div class="card" data-id="' + c.id + '" data-word="' + esc(c.word) + '" data-icon="' + esc(c.icon) + '">' +
+        '<div class="card-inner">' +
+        '<div class="card-face card-front ' + c.color + '"><span class="card-word">' + esc(c.word) + '</span></div>' +
+        '<div class="card-face card-back">' +
+        '<div class="card-pic"><img src="' + ICON_BASE + c.icon + '.webp" alt="카드 그림" draggable="false"></div>' +
+        '<div class="card-sparkles"><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div>' +
+        '</div>' +
+        '</div>' +
+        '</div>';
+    }).join('');
+    els.grid.innerHTML = html;
+    requestAnimationFrame(fitCardTexts);
+  }
+
+  function fitCardTexts() {
+    if (state.screen !== 'game') return;
+    var cards = els.grid.querySelectorAll('.card');
+    Array.prototype.forEach.call(cards, function (card) {
+      var front = card.querySelector('.card-front');
+      var wordEl = card.querySelector('.card-word');
+      if (!front || !wordEl) return;
+      var w = front.clientWidth;
+      var h = front.clientHeight;
+      if (!w || !h) return;
+      var len = Array.from(wordEl.textContent).length;
+      var availW = w * 0.88;
+      var byWidth = availW / (len * 1.06 + 0.12);
+      var byHeight = h * 0.48;
+      var size = Math.max(10, Math.min(byWidth, byHeight, 92));
+      wordEl.style.fontSize = size.toFixed(1) + 'px';
+    });
+  }
+
+  function cardEl(id) {
+    return els.grid.querySelector('.card[data-id="' + id + '"]');
+  }
+  function cardById(id) {
+    for (var i = 0; i < state.cards.length; i++) {
+      if (state.cards[i].id === id) return state.cards[i];
+    }
+    return null;
+  }
+
+  function flipCard(card) {
+    card.revealed = true;
+    var el = cardEl(card.id);
+    if (el) el.classList.add('revealed');
+    sfxFlip();
+  }
+
+  /* =========================================================
+     타자 입력 → 카드 뒤집기
+     ========================================================= */
+  var composing = false;
+  var enterDownAt = 0;
+
+  function submitTyped() {
+    if (state.screen !== 'game') return;
+    if (!state.running) return;
+    var raw = els.typeInput.value;
+    var word = raw.replace(/\s+/g, '');
+    if (!word) { shakeInput(); return; }
+
+    if (state.locked) {
+      feedback('잠깐! 카드를 확인하고 있어요.', 'info');
+      clearInput();
+      return;
+    }
+
+    // 아직 안 뒤집힌 카드 중 같은 낱말 찾기
+    var target = null;
+    for (var i = 0; i < state.cards.length; i++) {
+      var c = state.cards[i];
+      if (!c.revealed && !c.matched && c.word === word) { target = c; break; }
+    }
+    if (!target) {
+      var isRevealed = state.cards.some(function (c) { return c.revealed && !c.matched && c.word === word; });
+      var isMatched = state.cards.some(function (c) { return c.matched && c.word === word; });
+      shakeInput();
+      clearInput();
+      if (isRevealed) feedback('이미 뒤집힌 카드예요! 다른 낱말을 쳐 보세요.', 'warn');
+      else if (isMatched) feedback('이미 짝을 맞춘 낱말이에요! 다른 낱말을 쳐 보세요.', 'warn');
+      else feedback('앗, 다시 한 번 쳐 볼까요?', 'bad');
+      return;
+    }
+
+    clearInput();
+    flipCard(target);
+
+    if (state.firstId === null) {
+      state.firstId = target.id;
+      feedback('‘' + target.word + '’ 카드를 뒤집었어요! 같은 그림을 찾아 낱말을 쳐 보세요.', 'info');
+      return;
+    }
+
+    var first = cardById(state.firstId);
+    if (first && first.icon === target.icon) {
+      state.locked = true;
+      handleMatch(first, target);
+    } else {
+      state.locked = true;
+      handleMismatch(first, target);
+    }
+  }
+
+  function handleMatch(first, second) {
+    var el1 = cardEl(first.id), el2 = cardEl(second.id);
+
+    setTimeout(function () {
+      if (el1) { el1.classList.remove('revealed', 'wrong-glow'); el1.classList.add('matched'); }
+      if (el2) { el2.classList.remove('revealed', 'wrong-glow'); el2.classList.add('matched'); }
+      first.matched = true; second.matched = true;
+      first.revealed = false; second.revealed = false;
+
+      state.matchedPairs += 1;
+      state.combo += 1;
+      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+      var bonus = Math.min((state.combo - 1) * 5, 20);
+      var pts = 10 + bonus;
+      state.score += pts;
+      state.roundScore += pts;
+
+      sfxMatch();
+      var msg = '짝 맞춤! 🎉 +' + pts + '점';
+      if (bonus > 0) msg += ' (콤보 보너스 +' + bonus + ')';
+      if (state.combo >= 3) msg += ' 🔥 ' + state.combo + '콤보!';
+      feedback(msg, 'ok');
+
+      recordScore(pts, second.word);
+      updateHud();
+
+      setTimeout(function () {
+        state.locked = false;
+        state.firstId = null;
+        if (state.matchedPairs >= state.totalPairs) {
+          onRoundClear();
+        } else {
+          focusInput();
+        }
+      }, 420);
+    }, 230);
+  }
+
+  function handleMismatch(first, second) {
+    var el1 = cardEl(first.id), el2 = cardEl(second.id);
+    if (el1) el1.classList.add('wrong-glow');
+    if (el2) el2.classList.add('wrong-glow');
+    sfxWrong();
+    feedback('다른 그림이에요! 0.9초 뒤에 카드가 다시 덮여요.', 'bad');
+
+    setTimeout(function () {
+      if (el1) el1.classList.remove('revealed', 'wrong-glow');
+      if (el2) el2.classList.remove('revealed', 'wrong-glow');
+      if (first) first.revealed = false;
+      if (second) second.revealed = false;
+      state.firstId = null;
+      state.locked = false;
+      state.combo = 0;
+      feedback('다시 기억해 볼까요? 같은 그림을 찾아봐요!', 'info');
+      focusInput();
+    }, 900);
+  }
+
+  /* =========================================================
+     라운드 클리어 · 최종 축하
+     ========================================================= */
+  function onRoundClear() {
+    state.running = false;
+    state.locked = true;
+    pauseTimer();
+    sfxRoundClear();
+    spawnConfetti(46);
+    clearInput();
+    try { els.typeInput.blur(); } catch (e) {}
+
+    var isFinal = state.roundIndex >= LEVELS[state.level].rounds.length - 1;
+    setTimeout(function () {
+      if (isFinal) openFinalModal();
+      else openRoundClearModal();
+    }, 950);
+  }
+
+  function openRoundClearModal() {
+    var lv = LEVELS[state.level];
+    var nextRnd = lv.rounds[state.roundIndex + 1];
+    var nextCount = nextRnd ? nextRnd.cols * nextRnd.rows : 0;
+    openModal(
+      '<div class="modal-emoji">🎉</div>' +
+      '<div class="modal-title">' + (state.roundIndex + 1) + '라운드 클리어!</div>' +
+      '<p class="modal-sub">짝을 모두 맞췄어요. 정말 잘했어요!</p>' +
+      '<div class="modal-stats">' +
+      '<div class="stat"><b>+' + state.roundScore + '</b><span>라운드 점수</span></div>' +
+      '<div class="stat"><b>' + state.score + '</b><span>총 점수</span></div>' +
+      '<div class="stat"><b>' + fmtTime(elapsed()) + '</b><span>걸린 시간</span></div>' +
+      '</div>' +
+      '<div class="modal-btns">' +
+      '<button type="button" class="btn-big btn-primary" data-action="next-round" data-primary="1">다음 라운드 (' + nextCount + '장) ▶</button>' +
+      '<button type="button" class="btn-big btn-ghost" data-action="to-entry">그만하기</button>' +
+      '</div>'
+    );
+  }
+
+  function openFinalModal() {
+    var lv = LEVELS[state.level];
+    var nextLv = lv.next ? LEVELS[lv.next] : null;
+    var prevLv = state.level === 'hard' ? LEVELS.mid : null;
+    var altBtn = nextLv
+      ? '<button type="button" class="btn-big btn-mint" data-action="level-up" data-primary="1">' + nextLv.name + ' 올라가기 🚀</button>'
+      : (prevLv ? '<button type="button" class="btn-big btn-ghost" data-action="level-down">중급으로 돌아가기</button>' : '');
+    openModal(
+      '<div class="modal-emoji">🏆</div>' +
+      '<div class="modal-title">축하합니다!</div>' +
+      '<p class="modal-sub">' + lv.name + ' 3라운드를 모두 깼어요! 정말 멋져요.</p>' +
+      '<div class="modal-stats">' +
+      '<div class="stat"><b>' + state.score + '</b><span>총 점수</span></div>' +
+      '<div class="stat"><b>' + fmtTime(elapsed()) + '</b><span>걸린 시간</span></div>' +
+      '<div class="stat"><b>' + state.maxCombo + '</b><span>최고 콤보</span></div>' +
+      '</div>' +
+      '<div class="modal-btns">' +
+      '<button type="button" class="btn-big btn-primary" data-action="restart" data-primary="' + (altBtn ? '0' : '1') + '">다시 도전 🔁</button>' +
+      altBtn +
+      '</div>' +
+      '<div class="modal-btns" style="margin-top:12px">' +
+      '<button type="button" class="mini-btn" data-action="to-entry">입장 화면으로</button>' +
+      '</div>'
+    );
+  }
+
+  function nextRound() {
+    closeModal();
+    startRound(state.roundIndex + 1);
+    state.running = true;
+    state.locked = false;
+    startTimer();
+    clearFeedback();
+    clearInput();
+    focusInput();
+  }
+
+  function restartGame(levelKey) {
+    closeModal();
+    if (levelKey && LEVELS[levelKey]) state.level = levelKey;
+    state.score = 0;
+    state.roundScore = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.decks = {};
+    state.running = true;
+    state.locked = false;
+    resetTimer();
+    startRound(0);
+    startTimer();
+    clearFeedback();
+    clearInput();
+    focusInput();
+  }
+
+  function goToEntry() {
+    closeModal();
+    state.running = false;
+    state.locked = false;
+    state.firstId = null;
+    state.started = false;
+    pauseTimer();
+    resetTimer();
+    clearFeedback();
+    clearInput();
+    showScreen('entry');
+    state.inTeacher = false;
+    trackPresence();
+  }
+
+  /* =========================================================
+     모달
+     ========================================================= */
+  function openModal(html, cls) {
+    els.modalCard.className = 'modal-card' + (cls ? ' ' + cls : '');
+    els.modalCard.innerHTML = html;
+    els.modalRoot.classList.remove('hidden');
+    state.modalOpen = true;
+    try { els.typeInput.blur(); } catch (e) {}
+  }
+  function closeModal() {
+    els.modalRoot.classList.add('hidden');
+    els.modalCard.innerHTML = '';
+    els.modalCard.className = 'modal-card';
+    state.modalOpen = false;
+  }
+
+  function openSwitchModal() {
+    var html =
+      '<div class="modal-emoji">🙋</div>' +
+      '<div class="modal-title" style="font-size:34px">분단 바꾸기</div>' +
+      '<p class="modal-sub">어느 분단으로 참여할까요?</p>' +
+      '<div class="team-picker">' +
+      teamBtnHTML('1', true) + teamBtnHTML('2', true) + teamBtnHTML('solo', true) +
+      '</div>' +
+      '<div class="modal-btns"><button type="button" class="btn-big btn-ghost" data-action="close-switch">닫기</button></div>';
+    openModal(html, 'modal-switch');
+    paintSwitchSelection();
+  }
+  function teamBtnHTML(team, compact) {
+    var emoji = team === '1' ? '🩷' : (team === '2' ? '💚' : '🙌');
+    var name = TEAM_LABEL[team];
+    var desc = team === 'solo' ? '혼자서 연습해요' : '분단 대결 참여';
+    return '<button type="button" class="team-btn team-btn-' + team + (state.team === team ? ' is-selected' : '') + '" data-switch-team="' + team + '">' +
+      '<span class="team-btn-emoji">' + emoji + '</span>' +
+      '<span class="team-btn-name">' + name + '</span>' +
+      '<span class="team-btn-desc">' + desc + '</span>' +
+      '<span class="team-btn-check">✓ 선택됨</span>' +
+      '</button>';
+  }
+  function paintSwitchSelection() {
+    if (!els.modalCard) return;
+    Array.prototype.forEach.call(els.modalCard.querySelectorAll('[data-switch-team]'), function (b) {
+      b.classList.toggle('is-selected', b.dataset.switchTeam === state.team);
+    });
+  }
+
+  /* 모달 안 버튼 처리 (이벤트 위임) */
+  function wireModal() {
+    els.modalCard.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-action], [data-switch-team]');
+      if (!t) return;
+      if (t.dataset.switchTeam) {
+        sfxClick();
+        setTeam(t.dataset.switchTeam);
+        paintSwitchSelection();
+        feedback(TEAM_LABEL[state.team] + '으로 바꿨어요! 이제부터 ' + TEAM_LABEL[state.team] + ' 점수에 더해져요.', 'info');
+        toast('이제 ' + TEAM_LABEL[state.team] + '으로 참여해요!');
+        setTimeout(function () { closeModal(); focusInput(); }, 260);
+        return;
+      }
+      var act = t.dataset.action;
+      sfxClick();
+      if (act === 'next-round') nextRound();
+      else if (act === 'restart') restartGame();
+      else if (act === 'level-up') restartGame(LEVELS[state.level].next);
+      else if (act === 'level-down') restartGame('mid');
+      else if (act === 'to-entry') goToEntry();
+      else if (act === 'close-switch') { closeModal(); focusInput(); }
+    });
+  }
+
+  /* =========================================================
+     점수 · HUD
+     ========================================================= */
+  function bumpBadge(team) {
+    var el = team === '1' ? els.badge1 : els.badge2;
+    if (!el) return;
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
+  }
+  function updateScoreBadges() {
+    var b1 = els.badge1.querySelector('b');
+    var b2 = els.badge2.querySelector('b');
+    if (b1) b1.textContent = rt.teamTotals['1'];
+    if (b2) b2.textContent = rt.teamTotals['2'];
+    if (state.inTeacher) renderTeacherScores();
+  }
+  function updateHud() {
+    var lv = LEVELS[state.level];
+    els.pillLevel.textContent = lv.name;
+    els.pillGrade.textContent = lv.grade;
+    els.pillTheme.textContent = lv.theme;
+    var remain = Math.max(0, state.totalPairs - state.matchedPairs);
+    els.pillRound.textContent = (state.roundIndex + 1) + '라운드 · 남은 짝 ' + remain;
+    els.meChip.textContent = '🙋 ' + (state.team === 'solo' ? '혼자' : TEAM_LABEL[state.team]) + ' · ' + displayName();
+    paintEntryTeam();
+    paintEntryLevel();
+  }
+
+  /* =========================================================
+     실시간 (Supabase Broadcast + Presence)
+     ========================================================= */
+  function setConn(status) {
+    rt.status = status;
+    var pill = els.tConn;
+    if (pill) {
+      if (status === 'online') { pill.textContent = '🟢 실시간 연결됨'; pill.className = 'pill pill-conn online'; }
+      else if (status === 'offline') { pill.textContent = '🟠 혼자 모드 (오프라인)'; pill.className = 'pill pill-conn offline'; }
+      else { pill.textContent = '🟡 연결 중...'; pill.className = 'pill pill-conn'; }
+    }
+    renderPeoplePill();
+  }
+
+  function presencePayload() {
+    return {
+      id: myId,
+      name: state.inTeacher ? '선생님' : displayName(),
+      team: state.inTeacher ? null : (state.started ? state.team : state.team),
+      level: state.inTeacher ? null : state.level,
+      role: state.inTeacher ? 'teacher' : 'student',
+      started: state.inTeacher ? false : !!state.started
+    };
+  }
+
+  var presenceTimer = null;
+  function scheduleTrackPresence() {
+    clearTimeout(presenceTimer);
+    presenceTimer = setTimeout(trackPresence, 350);
+  }
+  function trackPresence() {
+    var ch = rt.channel;
+    if (!ch || rt.status !== 'online') { renderPeoplePill(); return; }
+    try {
+      var p = ch.track(presencePayload());
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) { /* ignore */ }
+  }
+
+  function readPresence() {
+    if (!rt.channel || typeof rt.channel.presenceState !== 'function') return rt.presence || [];
+    var raw = rt.channel.presenceState() || {};
+    var map = {};
+    Object.keys(raw).forEach(function (key) {
+      var arr = raw[key] || [];
+      arr.forEach(function (m) {
+        if (m && m.id) map[m.id] = m;
+      });
+    });
+    return Object.keys(map).map(function (k) { return map[k]; });
+  }
+
+  function presenceStudents() {
+    return readPresence().filter(function (p) { return p.role !== 'teacher'; });
+  }
+
+  function renderPresence() {
+    rt.presence = readPresence();
+    renderPeoplePill();
+    if (state.inTeacher) renderTeacherPresence();
+  }
+
+  function renderPeoplePill() {
+    var students = null;
+    if (rt.status === 'online') {
+      students = presenceStudents();
+    }
+    var n = students ? Math.max(students.length, 1) : 1;
+    if (els.pillPeople) {
+      els.pillPeople.textContent = '👥 ' + n + '명';
+      els.pillPeople.title = rt.status === 'online' ? '같은 방 접속 인원' : '오프라인 · 혼자 플레이 중';
+    }
+    if (els.tPeople) els.tPeople.textContent = '👥 접속 ' + (students ? students.length : 0) + '명';
+  }
+
+  function onRemoteScore(p) {
+    if (!p || p.type !== 'score') return;
+    if (!p.id || p.id === myId) return;
+    if (p.team !== '1' && p.team !== '2') return;
+    var pts = Number(p.points);
+    if (!isFinite(pts) || pts <= 0 || pts > 200) return;
+    rt.teamTotals[p.team] += pts;
+    addLog(p);
+    if (state.inTeacher) {
+      bumpBadge(p.team);
+      renderTeacherScores();
+      renderTeacherLog();
+    } else {
+      bumpBadge(p.team);
+      updateScoreBadges();
+    }
+  }
+
+  function onRemoteReset(p) {
+    rt.teamTotals = { '1': 0, '2': 0 };
+    rt.logs = [];
+    if (state.inTeacher) {
+      renderTeacherScores();
+      renderTeacherLog();
+    } else {
+      updateScoreBadges();
+      if (state.screen === 'game') toast('선생님이 점수를 초기화했어요!');
+    }
+  }
+
+  function broadcast(event, payload) {
+    var ch = rt.channel;
+    if (!ch || rt.status !== 'online') return;
+    try {
+      var res = ch.send({ type: 'broadcast', event: event, payload: payload });
+      if (res && res.catch) res.catch(function () {});
+    } catch (e) { /* ignore */ }
+  }
+
+  // 점수 기록: 내가 맞췄을 때
+  function recordScore(points, word) {
+    var team = state.team;
+    if (team === '1' || team === '2') {
+      rt.teamTotals[team] += points;
+      bumpBadge(team);
+    }
+    updateScoreBadges();
+    if (team === '1' || team === '2') {
+      broadcast('score', {
+        type: 'score',
+        id: myId,
+        name: displayName(),
+        team: team,
+        points: points,
+        totalScore: state.score,
+        level: state.level,
+        round: state.roundIndex + 1,
+        word: word,
+        ts: Date.now()
+      });
+    }
+  }
+
+  function addLog(p) {
+    var entry = {
+      ts: p.ts || Date.now(),
+      name: (p.name || (TEAM_LABEL[p.team] + ' 친구')).slice(0, 12),
+      team: p.team,
+      points: Number(p.points) || 0,
+      word: p.word || '',
+      round: p.round || 0
+    };
+    rt.logs.unshift(entry);
+    if (rt.logs.length > 40) rt.logs.length = 40;
+    if (state.inTeacher) renderTeacherLog(entry);
+  }
+
+  /* ---------- 연결 초기화 ---------- */
+  function initRealtime() {
+    if (rt.status === 'online' || rt.status === 'connecting' && rt._connecting) return;
+    if (rt.initAttempts >= 3) { setConn('offline'); return; }
+    rt.initAttempts += 1;
+    rt._connecting = true;
+    setConn('connecting');
+
+    if (typeof WebSocket === 'undefined') {
+      rt._connecting = false;
+      setConn('offline');
+      return;
+    }
+
+    withTimeout(import(SUPABASE_CDN), 7000).then(function (mod) {
+      var createClient = mod && (mod.createClient || (mod.default && mod.default.createClient));
+      if (!createClient) throw new Error('createClient 없음');
+      rt.client = createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        realtime: { params: { eventsPerSecond: 20 } }
+      });
+      rt._connecting = false;
+      openChannel();
+    }).catch(function (err) {
+      rt._connecting = false;
+      console.warn('[타자 카드 뒤집기] 실시간 연결을 사용할 수 없어 혼자 모드로 동작합니다.', err);
+      setConn('offline');
+      scheduleInitRetry();
+    });
+  }
+
+  function scheduleInitRetry() {
+    if (rt.initAttempts >= 3) return;
+    setTimeout(function () {
+      if (rt.status !== 'online') initRealtime();
+    }, 15000 * rt.initAttempts);
+  }
+
+  function openChannel() {
+    if (!rt.client) return;
+    if (rt.channel) {
+      try { rt.client.removeChannel(rt.channel); } catch (e) {}
+      rt.channel = null;
+    }
+    var ch;
+    try {
+      ch = rt.client.channel(CHANNEL_PREFIX + ROOM, {
+        config: { presence: { key: myId }, broadcast: { self: false } }
+      });
+    } catch (e) {
+      setConn('offline');
+      return;
+    }
+    ch.on('broadcast', { event: 'score' }, function (msg) { onRemoteScore(msg && msg.payload); })
+      .on('broadcast', { event: 'reset' }, function (msg) { onRemoteReset(msg && msg.payload); })
+      .on('presence', { event: 'sync' }, function () { if (rt.channel === ch) renderPresence(); })
+      .on('presence', { event: 'join' }, function () { if (rt.channel === ch) renderPresence(); })
+      .on('presence', { event: 'leave' }, function () { if (rt.channel === ch) renderPresence(); })
+      .subscribe(function (status) {
+        if (rt.channel !== ch) return;
+        if (status === 'SUBSCRIBED') {
+          rt.retry = 0;
+          setConn('online');
+          trackPresence();
+          renderPresence();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          setConn('offline');
+          scheduleReconnect();
+        }
+      });
+    rt.channel = ch;
+  }
+
+  function scheduleReconnect() {
+    if (rt.reconnectTimer) return;
+    rt.retry += 1;
+    var delay = Math.min(6000 * rt.retry, 20000);
+    rt.reconnectTimer = setTimeout(function () {
+      rt.reconnectTimer = null;
+      if (rt.status !== 'online' && rt.client) openChannel();
+    }, delay);
+  }
+
+  /* =========================================================
+     선생님 판
+     ========================================================= */
+  var resetArmTimer = null;
+
+  function enterTeacherView() {
+    state.inTeacher = true;
+    if (state.screen === 'game') pauseTimer();
+    showScreen('teacher');
+    renderTeacher();
+    trackPresence();
+    if (!rt.client && rt.status !== 'connecting') initRealtime();
+    if (rt.client && rt.status === 'offline') scheduleReconnect();
+  }
+
+  function leaveTeacherView() {
+    state.inTeacher = false;
+    if (state.started) {
+      showScreen('game');
+      if (state.running) startTimer();
+      updateHud();
+      setTimeout(focusInput, 60);
+    } else {
+      showScreen('entry');
+    }
+    trackPresence();
+  }
+
+  function renderTeacher() {
+    renderTeacherScores();
+    renderTeacherPresence();
+    renderTeacherLog();
+    renderPeoplePill();
+  }
+
+  function renderTeacherScores() {
+    var s1 = rt.teamTotals['1'];
+    var s2 = rt.teamTotals['2'];
+    els.tScore1.textContent = s1;
+    els.tScore2.textContent = s2;
+    var max = Math.max(s1, s2);
+    els.tBar1.style.width = s1 > 0 ? Math.max(6, Math.round(s1 / max * 100)) + '%' : '0%';
+    els.tBar2.style.width = s2 > 0 ? Math.max(6, Math.round(s2 / max * 100)) + '%' : '0%';
+    var lead = s1 === s2 ? 'tie' : (s1 > s2 ? '1' : '2');
+    els.crown1.classList.toggle('show', lead === '1');
+    els.crown2.classList.toggle('show', lead === '2');
+    els.tp1.classList.toggle('leading', lead === '1');
+    els.tp2.classList.toggle('leading', lead === '2');
+    if (s1 === 0 && s2 === 0) {
+      els.tLead.textContent = '아직 점수가 없어요. 곧 시작해요!';
+    } else if (lead === 'tie') {
+      els.tLead.textContent = '1분단과 2분단이 ' + s1 + '점으로 팽팽해요! 🔥';
+    } else {
+      els.tLead.textContent = TEAM_LABEL[lead] + '이 ' + Math.abs(s1 - s2) + '점 앞서고 있어요! ' + (lead === '1' ? '🩷' : '💚');
+    }
+  }
+
+  function renderTeacherPresence() {
+    var students = presenceStudents();
+    var c1 = 0, c2 = 0, csolo = 0;
+    students.forEach(function (p) {
+      if (p.team === '1') c1++;
+      else if (p.team === '2') c2++;
+      else csolo++;
+    });
+    els.tSub1.textContent = '참여 ' + c1 + '명';
+    els.tSub2.textContent = '참여 ' + c2 + '명';
+    els.tStudentCount.textContent = students.length + '명';
+    if (els.tPeople) els.tPeople.textContent = '👥 접속 ' + students.length + '명';
+
+    if (!students.length) {
+      els.tStudents.innerHTML = '<span class="student-empty">같은 방에 접속한 친구가 없어요.</span>';
+      return;
+    }
+    var order = { '1': 0, '2': 1, 'solo': 2 };
+    students.sort(function (a, b) {
+      var d = (order[a.team] || 0) - (order[b.team] || 0);
+      return d !== 0 ? d : String(a.name).localeCompare(String(b.name), 'ko');
+    });
+    els.tStudents.innerHTML = students.map(function (p) {
+      var teamKey = (p.team === '1' || p.team === '2') ? p.team : 'solo';
+      var label = teamKey === 'solo' ? '혼자' : TEAM_LABEL[teamKey];
+      var lvName = p.level && LEVELS[p.level] ? LEVELS[p.level].name : '';
+      return '<span class="student-chip ' + teamKey + '">' +
+        '<b>' + esc((p.name || '친구').slice(0, 10)) + '</b>' +
+        '<small>' + label + (lvName ? ' · ' + lvName : '') + '</small>' +
+        '</span>';
+    }).join('');
+  }
+
+  function renderTeacherLog(newEntry) {
+    if (!rt.logs.length) {
+      els.tLog.innerHTML = '<li class="log-empty">아직 점수를 낸 친구가 없어요. 점수가 들어오면 여기에 표시돼요!</li>';
+      return;
+    }
+    els.tLog.innerHTML = rt.logs.map(function (log, idx) {
+      return '<li class="' + (idx === 0 && newEntry ? 'log-new' : '') + '">' +
+        '<span class="log-time">' + nowStampFor(log.ts) + '</span>' +
+        '<span class="log-team ' + (log.team === '1' ? 't1' : 't2') + '">' + TEAM_LABEL[log.team] + '</span>' +
+        '<span class="log-name">' + esc(log.name) + '</span>' +
+        (log.word ? '<span class="log-word">‘' + esc(log.word) + '’</span>' : '') +
+        '<span class="log-pts">+' + log.points + '점</span>' +
+        '</li>';
+    }).join('');
+  }
+  function nowStampFor(ts) {
+    var d = new Date(ts || Date.now());
+    var h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function doReset() {
+    rt.teamTotals = { '1': 0, '2': 0 };
+    rt.logs = [];
+    broadcast('reset', { type: 'reset', ts: Date.now() });
+    renderTeacherScores();
+    renderTeacherLog();
+    updateScoreBadges();
+    toast('1분단 · 2분단 점수를 모두 0점으로 초기화했어요!');
+  }
+
+  function wireTeacher() {
+    els.btnReset.addEventListener('click', function () {
+      sfxClick();
+      if (!els.btnReset.classList.contains('armed')) {
+        els.btnReset.classList.add('armed');
+        els.btnReset.textContent = '한 번 더 누르면 초기화!';
+        clearTimeout(resetArmTimer);
+        resetArmTimer = setTimeout(function () {
+          els.btnReset.classList.remove('armed');
+          els.btnReset.textContent = '🔄 점수 초기화';
+        }, 3200);
+        return;
+      }
+      clearTimeout(resetArmTimer);
+      els.btnReset.classList.remove('armed');
+      els.btnReset.textContent = '🔄 점수 초기화';
+      doReset();
+    });
+    els.btnTStudent.addEventListener('click', function () { sfxClick(); leaveTeacherView(); });
+  }
+
+  /* =========================================================
+     축하 효과 (색종이)
+     ========================================================= */
+  function spawnConfetti(count) {
+    var colors = ['#FF9BB0', '#FFD45E', '#9BDCC4', '#A9D3F2', '#D0B8F2', '#FFB98A'];
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < count; i++) {
+      var el = document.createElement('div');
+      el.className = 'confetti';
+      var left = Math.random() * 100;
+      var size = 8 + Math.random() * 8;
+      el.style.left = left + '%';
+      el.style.width = size + 'px';
+      el.style.height = (size * 1.35) + 'px';
+      el.style.background = colors[i % colors.length];
+      el.style.borderRadius = (Math.random() > 0.5 ? '50%' : '3px');
+      el.style.animationDuration = (2.1 + Math.random() * 1.6) + 's';
+      el.style.animationDelay = (Math.random() * 0.35) + 's';
+      el.style.setProperty('--drift', (Math.random() * 240 - 120) + 'px');
+      el.style.setProperty('--spin', (Math.random() * 900 - 450) + 'deg');
+      frag.appendChild(el);
+    }
+    els.confetti.appendChild(frag);
+    setTimeout(function () {
+      while (els.confetti.firstChild) els.confetti.removeChild(els.confetti.firstChild);
+    }, 4600);
+  }
+
+  /* =========================================================
+     게임 화면 이벤트
+     ========================================================= */
+  function wireGame() {
+    // 한글 IME 조합 중 Enter 중복 처리
+    els.typeInput.addEventListener('compositionstart', function () { composing = true; });
+    els.typeInput.addEventListener('compositionend', function () { composing = false; });
+    els.typeInput.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      if (e.repeat) { e.preventDefault(); return; }
+      if (e.isComposing || composing || e.keyCode === 229) return; // 조합 확정용 Enter는 여기서 처리하지 않음
+      e.preventDefault();
+      enterDownAt = performance.now();
+      submitTyped();
+    });
+    // 한글 IME는 Enter로 조합을 확정한다: keydown(조합 중) → compositionend → keyup(Enter)
+    // keyup에서 한 번만 제출해 "Enter 한 번"으로 바로 뒤집히게 한다 (중복 제출 방지)
+    els.typeInput.addEventListener('keyup', function (e) {
+      if (e.key !== 'Enter') return;
+      if (e.isComposing || composing) return;
+      if (performance.now() - enterDownAt < 300) return; // keydown에서 이미 처리됨
+      e.preventDefault();
+      submitTyped();
+    });
+    els.btnEnter.addEventListener('click', function (e) {
+      e.preventDefault();
+      submitTyped();
+      focusInput();
+    });
+    // 마우스 클릭으로는 뒤집히지 않음
+    els.grid.addEventListener('click', function (e) {
+      var card = e.target.closest('.card');
+      if (!card) return;
+      if (!state.running) return;
+      card.classList.remove('shake');
+      void card.offsetWidth;
+      card.classList.add('shake');
+      setTimeout(function () { card.classList.remove('shake'); }, 360);
+      feedback('마우스로는 뒤집히지 않아요! 낱말을 타자로 치고 Enter를 눌러요.', 'info');
+      focusInput();
+    });
+    els.btnSound.addEventListener('click', function () {
+      state.sound = !state.sound;
+      els.btnSound.textContent = state.sound ? '🔊' : '🔇';
+      els.btnSound.classList.toggle('muted', !state.sound);
+      els.btnSound.title = state.sound ? '효과음 켜짐 (누르면 끄기)' : '효과음 꺼짐 (누르면 켜기)';
+      if (state.sound) sfxClick();
+      toast(state.sound ? '효과음을 켰어요 🔊' : '효과음을 껐어요 🔇');
+      focusInput();
+    });
+    els.btnTeacher.addEventListener('click', function () { sfxClick(); enterTeacherView(); });
+    els.btnSwitch.addEventListener('click', function () { sfxClick(); openSwitchModal(); });
+
+    // 아무 곳이나 눌러도 입력창으로 포커스 복귀
+    document.addEventListener('pointerup', function (e) {
+      if (state.screen !== 'game' || state.modalOpen || !state.running) return;
+      if (e.target.closest('button, input, .modal-card')) return;
+      focusInput();
+    });
+
+    window.addEventListener('resize', function () {
+      if (state.screen === 'game') requestAnimationFrame(fitCardTexts);
+    });
+    if (window.ResizeObserver) {
+      try {
+        var ro = new ResizeObserver(function () {
+          if (state.screen === 'game') requestAnimationFrame(fitCardTexts);
+        });
+        ro.observe(els.grid);
+      } catch (e) {}
+    }
+
+    // 모달 열려 있을 때 Enter → 대표 버튼
+    document.addEventListener('keydown', function (e) {
+      if (!state.modalOpen) return;
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+      var btn = els.modalCard.querySelector('[data-primary="1"]');
+      if (btn) { e.preventDefault(); btn.click(); }
+    });
+  }
+
+  /* =========================================================
+     시작
+     ========================================================= */
+  function boot() {
+    buildDeco();
+    wireEntry();
+    wireGame();
+    wireModal();
+    wireTeacher();
+    els.entryRoom.textContent = ROOM;
+    els.tRoom.textContent = ROOM;
+
+    paintEntryTeam();
+    paintEntryLevel();
+    updateHud();
+    updateScoreBadges();
+
+    if (START_AS_TEACHER) {
+      state.inTeacher = true;
+      state.started = false;
+      showScreen('teacher');
+      renderTeacher();
+    } else {
+      showScreen('entry');
+    }
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { if (state.screen === 'game') fitCardTexts(); });
+    }
+
+    // 실시간 연결은 화면과 상관없이 시도 (실패해도 게임은 그대로 동작)
+    initRealtime();
+
+    window.addEventListener('pagehide', function () {
+      try { if (rt.channel) rt.channel.untrack(); } catch (e) {}
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
