@@ -32,6 +32,12 @@
   var TEAM_LABEL = { '1': '1분단', '2': '2분단' };
   var CARD_COLORS = ['c-sky', 'c-coral', 'c-mint', 'c-violet'];
   var ICON_BASE = 'assets/icons/';
+  /* v8: 성공 카드에서 금색 3D 아이콘으로 보여 줄 그림(기존 webp 아이콘 → 골드 PNG) */
+  var V8_GOLD_ICONS = {
+    rocket: 'assets/v8_icon_rocket.png',
+    star: 'assets/v8_icon_star.png',
+    olympic: 'assets/v8_icon_trophy.png'
+  };
 
   /* ---------------- 그림 에셋 목록 (뒷면 그림 · 난이도별로 고르게) ---------------- */
   var ICONS_EASY = ['scissors', 'butterfly', 'squirrel', 'star', 'snow', 'tangerine', 'apple', 'hat', 'milk', 'tree',
@@ -177,7 +183,8 @@
     entryThemeField: $('entry-theme-field'), entryTheme: $('entry-theme'),
     btnStart: $('btn-start'), entryRoom: $('entry-room'), btnEntryTeacher: $('btn-entry-teacher'),
     pillLevel: $('pill-level'), pillGrade: $('pill-grade'), pillTheme: $('pill-theme'), pillRound: $('pill-round'),
-    pillPeople: $('pill-people'),
+    pillPeople: $('pill-people'), pillRemain: $('pill-remain'),
+    boardWrap: document.querySelector('.board-wrap'), board: document.querySelector('.board'),
     comboBadge: $('combo-badge'), comboCount: $('combo-count'),
     timerText: $('timer-text'), btnSound: $('btn-sound'), btnTeacher: $('btn-teacher'),
     grid: $('card-grid'), feedback: $('feedback'), inputBox: $('input-box'), typeInput: $('type-input'),
@@ -401,9 +408,14 @@
      ========================================================= */
   function showScreen(name) {
     state.screen = name;
+    document.body.dataset.screen = name;
     els.entryScreen.classList.toggle('hidden', name !== 'entry');
     els.gameScreen.classList.toggle('hidden', name !== 'game');
     els.teacherScreen.classList.toggle('hidden', name !== 'teacher');
+    if (name === 'game') {
+      fitBoard();
+      requestAnimationFrame(fitCardTexts);
+    }
     if (name !== 'game') {
       try { els.typeInput.blur(); } catch (e) {}
     }
@@ -590,11 +602,13 @@
     els.grid.style.setProperty('--cols', rnd.cols);
     els.grid.style.setProperty('--rows', rnd.rows);
     var html = state.cards.map(function (c) {
+      var goldSrc = V8_GOLD_ICONS[c.icon];
+      var backSrc = goldSrc || (ICON_BASE + c.icon + '.webp');
       return '<div class="card" data-id="' + c.id + '" data-word="' + esc(c.word) + '" data-icon="' + esc(c.icon) + '">' +
         '<div class="card-inner">' +
         '<div class="card-face card-front ' + c.color + '"><span class="card-word">' + esc(c.word) + '</span></div>' +
         '<div class="card-face card-back">' +
-        '<div class="card-pic"><img src="' + ICON_BASE + c.icon + '.webp" alt="카드 그림" draggable="false"></div>' +
+        '<div class="card-pic"><img' + (goldSrc ? ' class="gold-asset"' : '') + ' src="' + backSrc + '" alt="카드 그림" draggable="false"></div>' +
         '<div class="card-sparkles"><i>⚡</i><i>✦</i><i>⚡</i><i>✦</i></div>' +
         '<span class="card-back-word">' + esc(c.word) + '</span>' +
         '</div>' +
@@ -614,7 +628,27 @@
         card.removeEventListener('animationend', onEnter);
       });
     });
-    requestAnimationFrame(fitCardTexts);
+    requestAnimationFrame(function () { fitBoard(); requestAnimationFrame(fitCardTexts); });
+  }
+
+  /* v8: 보드 폭을 화면 높이·카드 비율(1.35)에 맞춰 계산 → 4×3은 820px(화면 65%), 4×4·6×5는 더 좁게 콤팩트하게 */
+  function fitBoard() {
+    if (state.screen !== 'game') return;
+    var wrap = els.boardWrap, board = els.board;
+    if (!wrap || !board) return;
+    var rnd = LEVELS[state.level] && LEVELS[state.level].rounds[state.roundIndex];
+    if (!rnd) return;
+    if (window.innerWidth <= 860) { board.style.width = ''; return; }
+    var cols = rnd.cols, rows = rnd.rows;
+    var gapPx = parseFloat(getComputedStyle(els.grid).columnGap) || 12;
+    var availH = wrap.clientHeight;
+    if (!availH) return;
+    var availW = Math.min(window.innerWidth - 40, window.innerWidth - 420, 820);
+    var ratio = 1.35;
+    var pad = 18; // .board-inner 위·아래 여백
+    var wByH = ((availH - pad - gapPx * (rows - 1)) / rows) * ratio * cols + gapPx * (cols - 1);
+    var w = Math.max(320, Math.floor(Math.min(availW, wByH)));
+    board.style.width = w + 'px';
   }
 
   function fitCardTexts() {
@@ -944,9 +978,15 @@
       var side1 = tug.querySelector('.tug-side.side1');
       var side2 = tug.querySelector('.tug-side.side2');
       var vs = tug.querySelector('.tug-vs');
+      var track = tug.querySelector('.tug-track');
       if (side1) side1.style.width = p1 + '%';
       if (side2) side2.style.width = (100 - p1) + '%';
-      if (vs) vs.style.left = Math.min(92, Math.max(8, p1)) + '%';
+      if (vs) {
+        // VS 배지는 트랙 안에서만 움직인다(트랙 밖 팀명·점수 칩과 절대 겹치지 않게 px 기준으로 제한).
+        var tw = (track && track.clientWidth) || 1;
+        var padPct = Math.min(42, ((vs.offsetWidth || 44) / 2 + 3) / tw * 100);
+        vs.style.left = Math.min(100 - padPct, Math.max(padPct, p1)) + '%';
+      }
     });
   }
   function updateScoreBadges() {
@@ -985,7 +1025,8 @@
       els.pillTheme.textContent = (rnd && rnd.theme) || lv.theme;
     }
     var remain = Math.max(0, state.totalPairs - state.matchedPairs);
-    els.pillRound.textContent = (state.roundIndex + 1) + '라운드 · 남은 카드 ' + remain;
+    els.pillRound.textContent = '스테이지 ' + (state.roundIndex + 1);
+    if (els.pillRemain) els.pillRemain.textContent = remain;
     els.meChip.textContent = '🙋 ' + TEAM_LABEL[state.team] + ' · ' + displayName();
     paintEntryTeam();
     paintEntryLevel();
@@ -1682,7 +1723,8 @@
     });
 
     window.addEventListener('resize', function () {
-      if (state.screen === 'game') requestAnimationFrame(fitCardTexts);
+      renderTugs();
+      if (state.screen === 'game') requestAnimationFrame(function () { fitBoard(); fitCardTexts(); });
     });
     if (window.ResizeObserver) {
       try {

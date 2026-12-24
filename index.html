@@ -6,44 +6,54 @@
   <meta name="theme-color" content="#2F87E2">
   <title>타자 올림픽</title>
   <link rel="icon" href="assets/icons/penguin.webp" type="image/webp">
-  <link rel="stylesheet" href="style.css?v=6">
+  <!-- v7: 정식 웹폰트 (제목 Jua · 본문 Noto Sans KR) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;800;900&display=swap">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
   <!-- 장식 배경 (경기장 배경 사진 위에 스포트라이트·별·컨페티가 살랑살랑) -->
   <div id="bg-deco" aria-hidden="true"></div>
 
+  <!-- v8: 좌우 응원 어린이 캐릭터 (경기장 배경 위에 서서 만세) -->
+  <div id="v8-cheer" aria-hidden="true">
+    <img class="cheer cheer-left" src="assets/v8_cheer_left.png" alt="" draggable="false">
+    <img class="cheer cheer-right" src="assets/v8_cheer_right.png" alt="" draggable="false">
+  </div>
+
   <!-- ================= 입장 화면 ================= -->
   <section id="entry-screen" class="screen entry-screen">
 
     <div class="entry-hud">
-      <div class="stage-badge entry-stage">
-        <span class="stage-medal">🏅</span>
+      <div class="stage-badge entry-stage v8-stage">
+        <svg class="stage-wing left" viewBox="0 0 64 44" aria-hidden="true"><path d="M62 7 C44 1 18 4 3 15 C19 16 40 15 62 17 Z" fill="#FFE98A" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/><path d="M62 17 C42 13 19 17 6 27 C22 28 42 27 62 28 Z" fill="#FFD34E" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/><path d="M62 28 C44 26 25 30 14 38 C28 39 44 37 62 37 Z" fill="#FFB92E" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/></svg>
+        <svg class="stage-wing right" viewBox="0 0 64 44" aria-hidden="true"><path d="M62 7 C44 1 18 4 3 15 C19 16 40 15 62 17 Z" fill="#FFE98A" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/><path d="M62 17 C42 13 19 17 6 27 C22 28 42 27 62 28 Z" fill="#FFD34E" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/><path d="M62 28 C44 26 25 30 14 38 C28 39 44 37 62 37 Z" fill="#FFB92E" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/></svg>
         <div class="stage-text">
           <b class="stage-title">타자 올림픽</b>
           <span class="stage-sub">실시간 분단 대결</span>
         </div>
       </div>
       <div class="tug tug-lg" aria-label="분단 점수 줄다리기">
-        <div class="tug-side side1"></div>
-        <div class="tug-side side2"></div>
-        <div class="tug-vs">VS</div>
-        <div class="tug-head">
-          <span class="tug-team t1">🩷 1분단 <b class="tug-score-1">0</b></span>
-          <span class="tug-team t2"><b class="tug-score-2">0</b> 2분단 💚</span>
+        <span class="tug-team t1">1분단 <b class="tug-score-1">0</b></span>
+        <div class="tug-track">
+          <div class="tug-fill">
+            <div class="tug-side side1"></div>
+            <div class="tug-side side2"></div>
+          </div>
+          <div class="tug-vs">VS</div>
+          <img class="tug-mascot mp-pink" src="assets/v8_mascot_pink.png?v=9" alt="" aria-hidden="true" draggable="false">
+          <img class="tug-mascot mp-mint" src="assets/v8_mascot_mint.png?v=9" alt="" aria-hidden="true" draggable="false">
         </div>
+        <span class="tug-team t2">2분단 <b class="tug-score-2">0</b></span>
       </div>
       <span class="entry-hud-badge">🏆 1~6학년</span>
     </div>
 
     <div class="entry-card">
       <div class="entry-head">
-        <div class="logo logo-lg logo-arena" aria-label="타자 올림픽">
-          <span class="logo-w lw-red">타자</span>
-          <span class="logo-w lw-orange">올림픽</span>
-          <span class="logo-trophy" aria-hidden="true">🏆</span>
-        </div>
-        <p class="entry-sub">카드에 적힌 <b>낱말을 타자로 치고</b> Enter!<br>치면 그 카드가 바로 <b>황금빛 성공</b>! 모든 카드를 맞히면 라운드 클리어예요.</p>
+        <p class="entry-sub">카드 낱말을 타자로 치고 <b>Enter</b>!<br>맞히면 <b>황금 카드</b>! 모두 맞히면 라운드 클리어!</p>
       </div>
 
       <div class="entry-form">
@@ -54,13 +64,13 @@
               <span class="team-btn-emoji">🩷</span>
               <span class="team-btn-name">1분단</span>
               <span class="team-btn-desc">분단 대결 참여</span>
-              <span class="team-btn-check">✓ 선택됨</span>
+              <span class="team-btn-check" aria-hidden="true">✓</span>
             </button>
             <button type="button" class="team-btn team-btn-2" data-team="2">
               <span class="team-btn-emoji">💚</span>
               <span class="team-btn-name">2분단</span>
               <span class="team-btn-desc">분단 대결 참여</span>
-              <span class="team-btn-check">✓ 선택됨</span>
+              <span class="team-btn-check" aria-hidden="true">✓</span>
             </button>
           </div>
         </div>
@@ -111,31 +121,31 @@
 
   <!-- ================= 게임 화면 ================= -->
   <section id="game-screen" class="screen game-screen hidden">
-    <header class="topbar">
+    <header class="topbar v8-topbar">
       <div class="topbar-left">
-        <div class="stage-badge">
-          <span class="stage-medal">🏅</span>
+        <div class="stage-badge v8-stage">
+          <svg class="stage-wing left" viewBox="0 0 64 44" aria-hidden="true"><path d="M62 7 C44 1 18 4 3 15 C19 16 40 15 62 17 Z" fill="#FFE98A" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/><path d="M62 17 C42 13 19 17 6 27 C22 28 42 27 62 28 Z" fill="#FFD34E" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/><path d="M62 28 C44 26 25 30 14 38 C28 39 44 37 62 37 Z" fill="#FFB92E" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/></svg>
+          <svg class="stage-wing right" viewBox="0 0 64 44" aria-hidden="true"><path d="M62 7 C44 1 18 4 3 15 C19 16 40 15 62 17 Z" fill="#FFE98A" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/><path d="M62 17 C42 13 19 17 6 27 C22 28 42 27 62 28 Z" fill="#FFD34E" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/><path d="M62 28 C44 26 25 30 14 38 C28 39 44 37 62 37 Z" fill="#FFB92E" stroke="#C98010" stroke-width="2" stroke-linejoin="round"/></svg>
           <div class="stage-text">
-            <b class="stage-title" id="pill-level">초급</b>
-            <span class="stage-sub" id="pill-round">1라운드 · 남은 카드 12</span>
+            <b class="stage-title" id="pill-round">스테이지 1</b>
+            <span class="stage-sub"><span id="pill-level">초급</span> · 남은 카드 <b id="pill-remain">12</b></span>
           </div>
         </div>
         <span class="combo-badge zero" id="combo-badge">🔥 <b id="combo-count">0</b>콤보</span>
       </div>
       <div class="topbar-mid">
         <div class="tug" aria-label="분단 점수 줄다리기">
-          <div class="tug-side side1"></div>
-          <div class="tug-side side2"></div>
-          <div class="tug-vs">VS</div>
-          <div class="tug-head">
-            <span class="tug-team t1">🩷 1분단 <b class="tug-score-1">0</b></span>
-            <span class="tug-team t2"><b class="tug-score-2">0</b> 2분단 💚</span>
+          <span class="tug-team t1">1분단 <b class="tug-score-1">0</b></span>
+          <div class="tug-track">
+            <div class="tug-fill">
+              <div class="tug-side side1"></div>
+              <div class="tug-side side2"></div>
+            </div>
+            <div class="tug-vs">VS</div>
+            <img class="tug-mascot mp-pink" src="assets/v8_mascot_pink.png?v=9" alt="" aria-hidden="true" draggable="false">
+            <img class="tug-mascot mp-mint" src="assets/v8_mascot_mint.png?v=9" alt="" aria-hidden="true" draggable="false">
           </div>
-        </div>
-        <div class="hud-chips">
-          <span class="pill pill-grade" id="pill-grade">1~2학년</span>
-          <span class="pill pill-theme" id="pill-theme">⌨ 기본 자리</span>
-          <span class="pill pill-people" id="pill-people" title="같은 방 접속 인원">👥 1명</span>
+          <span class="tug-team t2">2분단 <b class="tug-score-2">0</b></span>
         </div>
       </div>
       <div class="topbar-right">
@@ -166,7 +176,13 @@
           <button type="button" id="btn-enter" class="btn-enter">입력</button>
         </div>
       </div>
-      <div class="inputbar-side inputbar-right"></div>
+      <div class="inputbar-side inputbar-right">
+        <div class="hud-chips">
+          <span class="pill pill-grade" id="pill-grade">1~2학년</span>
+          <span class="pill pill-theme" id="pill-theme">⌨ 기본 자리</span>
+          <span class="pill pill-people" id="pill-people" title="같은 방 접속 인원">👥 1명</span>
+        </div>
+      </div>
     </footer>
 
   </section>
@@ -197,8 +213,9 @@
       <section class="scoreboard arena-scoreboard" aria-label="분단별 점수판">
         <div class="teacher-scores-row">
           <div class="team-panel team-panel-1" id="tp-1">
+            <img class="team-mascot m-pink" src="assets/v8_mascot_pink.png?v=9" alt="" aria-hidden="true" draggable="false">
             <div class="team-head">
-              <span class="team-name">🩷 1분단</span>
+              <span class="team-name">1분단</span>
               <span class="team-crown" id="crown-1" aria-hidden="true">👑</span>
             </div>
             <div class="team-score"><b id="t-score-1">0</b><span>점</span></div>
@@ -208,8 +225,9 @@
           <div class="vs-emblem" aria-hidden="true"><span>VS</span><i>⚡</i></div>
 
           <div class="team-panel team-panel-2" id="tp-2">
+            <img class="team-mascot m-mint" src="assets/v8_mascot_mint.png?v=9" alt="" aria-hidden="true" draggable="false">
             <div class="team-head">
-              <span class="team-name">💚 2분단</span>
+              <span class="team-name">2분단</span>
               <span class="team-crown" id="crown-2" aria-hidden="true">👑</span>
             </div>
             <div class="team-score"><b id="t-score-2">0</b><span>점</span></div>
@@ -253,6 +271,6 @@
   <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=6" defer></script>
+  <script src="app.js?v=9" defer></script>
 </body>
 </html>
