@@ -245,44 +245,15 @@
   function buildDeco() {
     var frag = document.createDocumentFragment();
 
-    // 1) 대각선 스피드 라인
-    var lines = [
-      { top: 8, left: -10, w: 46, d: 0 }, { top: 22, left: 46, w: 58, d: 1.1 },
-      { top: 38, left: -14, w: 38, d: 2.2 }, { top: 54, left: 52, w: 50, d: .6 },
-      { top: 70, left: -8, w: 42, d: 1.7 }, { top: 86, left: 44, w: 56, d: .3 },
-      { top: 14, left: 72, w: 30, d: 2.8 }, { top: 64, left: 22, w: 28, d: 1.4 }
-    ];
-    lines.forEach(function (p) {
-      var el = document.createElement('div');
-      el.className = 'deco deco-line';
-      el.style.cssText = 'top:' + p.top + '%;left:' + p.left + '%;width:' + p.w + 'vw;animation-delay:' + p.d + 's';
-      frag.appendChild(el);
-    });
-
-    // 2) 경기장 스포트라이트 빔
-    [{ x: 4, rot: -20, d: 0 }, { x: 96, rot: 20, d: 1.6 }].forEach(function (b) {
+    // 1) 경기장 스포트라이트 빔 (배경 사진의 양쪽 조명에서 비스듬히 내려오는 빛이 살랑 흔들림)
+    [{ x: 2, rot: 24, d: 0 }, { x: 74, rot: -24, d: 1.4 }].forEach(function (b) {
       var el = document.createElement('div');
       el.className = 'deco deco-beam';
       el.style.cssText = 'left:' + b.x + '%;--rot:' + b.rot + 'deg;animation-delay:' + b.d + 's';
       frag.appendChild(el);
     });
 
-    // 3) 관중석 조명 보케
-    var bokeh = [
-      { x: 3, y: 18, s: 78, c: 'rgba(255,255,255,.55)', d: 0 }, { x: 92, y: 14, s: 90, c: 'rgba(255,244,180,.6)', d: .8 },
-      { x: 6, y: 62, s: 54, c: 'rgba(150,225,255,.55)', d: 1.5 }, { x: 95, y: 58, s: 66, c: 'rgba(255,190,215,.5)', d: .4 },
-      { x: 16, y: 90, s: 46, c: 'rgba(255,255,255,.45)', d: 2.1 }, { x: 84, y: 88, s: 58, c: 'rgba(160,255,225,.5)', d: 1.1 },
-      { x: 30, y: 6, s: 34, c: 'rgba(255,255,255,.5)', d: 1.9 }, { x: 70, y: 5, s: 30, c: 'rgba(255,236,160,.55)', d: .2 },
-      { x: 50, y: 96, s: 40, c: 'rgba(255,255,255,.4)', d: 1.2 }
-    ];
-    bokeh.forEach(function (p) {
-      var el = document.createElement('div');
-      el.className = 'deco deco-bokeh';
-      el.style.cssText = 'left:' + p.x + '%;top:' + p.y + '%;width:' + p.s + 'px;height:' + p.s + 'px;background:radial-gradient(circle,' + p.c + ' 0%, rgba(255,255,255,0) 70%);animation-delay:' + p.d + 's';
-      frag.appendChild(el);
-    });
-
-    // 4) 별 반짝임
+    // 2) 별 반짝임
     var starSVG = '<svg viewBox="0 0 32 32"><path d="M16 1.5c1.5 8 5.5 12 14.5 14.5-9 2.5-13 6.5-14.5 14.5-1.5-8-5.5-12-14.5-14.5 9-2.5 13-6.5 14.5-14.5z" fill="#FFF6C8" stroke="#FFD35C" stroke-width="1.6"/></svg>';
     var stars = [
       { x: 10, y: 28, s: 26, d: 0 }, { x: 88, y: 30, s: 30, d: .8 }, { x: 68, y: 84, s: 22, d: 1.5 },
@@ -297,7 +268,7 @@
       frag.appendChild(el);
     });
 
-    // 5) 컨페티
+    // 3) 컨페티
     var colors = ['#FFD45E', '#FF8FB0', '#62E0C0', '#A98BFF', '#FFFFFF', '#FFB067'];
     var confetti = [
       [6, 8], [15, 42], [28, 20], [40, 60], [52, 16], [63, 44], [74, 12], [85, 38], [94, 66],
@@ -625,6 +596,7 @@
         '<div class="card-face card-back">' +
         '<div class="card-pic"><img src="' + ICON_BASE + c.icon + '.webp" alt="카드 그림" draggable="false"></div>' +
         '<div class="card-sparkles"><i>⚡</i><i>✦</i><i>⚡</i><i>✦</i></div>' +
+        '<span class="card-back-word">' + esc(c.word) + '</span>' +
         '</div>' +
         '</div>' +
         '<span class="card-coin"><i>🪙</i>+1</span>' +
@@ -632,6 +604,16 @@
         '</div>';
     }).join('');
     els.grid.innerHTML = html;
+    // 카드가 차례대로 통통 튀며 등장 (등장이 끝나면 .entered로 애니메이션을 끄고, 흔들림 뒤 재생 방지)
+    Array.prototype.forEach.call(els.grid.querySelectorAll('.card'), function (card, i) {
+      card.style.animationDelay = Math.min(i * 28, 400) + 'ms';
+      card.addEventListener('animationend', function onEnter(ev) {
+        if (ev.target !== card || ev.animationName !== 'cardIn') return;
+        card.classList.add('entered');
+        card.style.animationDelay = '';
+        card.removeEventListener('animationend', onEnter);
+      });
+    });
     requestAnimationFrame(fitCardTexts);
   }
 
@@ -656,6 +638,33 @@
 
   function cardEl(id) {
     return els.grid.querySelector('.card[data-id="' + id + '"]');
+  }
+
+  /* 카드 성공 순간: 카드 주변으로 황금 별·번개 스파크 8개가 팡 터짐 */
+  var SPARK_ICONS = ['✦', '⚡', '★', '✨', '✦', '⚡', '★', '✨'];
+  function burstSparks(el) {
+    if (!el) return;
+    var w = el.clientWidth || 120, h = el.clientHeight || 80;
+    var n = 8;
+    for (var i = 0; i < n; i++) {
+      var ang = (Math.PI * 2 * i) / n + (Math.random() - .5) * 0.5;
+      var dist = Math.max(w, h) * (0.62 + Math.random() * 0.32);
+      var dx = Math.cos(ang) * dist * 1.12;
+      var dy = Math.sin(ang) * dist * 0.9;
+      var sp = document.createElement('i');
+      sp.className = 'spark-p';
+      sp.textContent = SPARK_ICONS[i % SPARK_ICONS.length];
+      sp.style.setProperty('--dx', dx.toFixed(1) + 'px');
+      sp.style.setProperty('--dy', dy.toFixed(1) + 'px');
+      sp.style.setProperty('--mx', (dx * 0.55).toFixed(1) + 'px');
+      sp.style.setProperty('--my', (dy * 0.55).toFixed(1) + 'px');
+      sp.style.setProperty('--s', (14 + (i % 3) * 5) + 'px');
+      sp.style.setProperty('--delay', (i * 12) + 'ms');
+      el.appendChild(sp);
+      (function (node) {
+        setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 950);
+      })(sp);
+    }
   }
 
   /* =========================================================
@@ -708,6 +717,7 @@
       el.classList.add('matched');
       void el.offsetWidth;
       el.classList.add('plus-pop');
+      burstSparks(el);
       setTimeout(function () { el.classList.remove('plus-pop'); }, 1000);
     }
     sfxMatch();
