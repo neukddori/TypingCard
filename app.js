@@ -28,6 +28,9 @@
   var qs = new URLSearchParams(location.search);
   var ROOM = (qs.get('room') || '1225').replace(/[^0-9A-Za-z_-]/g, '').slice(0, 24) || '1225';
   var START_AS_TEACHER = qs.get('role') === 'teacher';
+  /* 선생님 판 잠금 — 비밀번호는 화면에 드러내지 않고, 창을 닫으면 sessionStorage와 함께 풀린다 */
+  var TEACHER_PASSWORD = '1225';
+  var TEACHER_SESSION_KEY = 'typing-olympic-teacher-unlocked';
 
   var TEAM_LABEL = { '1': '1분단', '2': '2분단' };
   var CARD_COLORS = ['c-sky', 'c-coral', 'c-mint', 'c-violet'];
@@ -194,8 +197,11 @@
     tRoom: $('t-room'), tConn: $('t-conn'), tPeople: $('t-people'), btnReset: $('btn-reset'), btnTStudent: $('btn-t-student'),
     tScore1: $('t-score-1'), tScore2: $('t-score-2'), tBar1: $('t-bar-1'), tBar2: $('t-bar-2'), tVsMarker: $('t-vs-marker'),
     tSub1: $('t-sub-1'), tSub2: $('t-sub-2'), crown1: $('crown-1'), crown2: $('crown-2'),
-    tp1: $('tp-1'), tp2: $('tp-2'), tLead: $('t-lead'), tLog: $('t-log'),
-    tStudents: $('t-students'), tStudentCount: $('t-student-count')
+    tp1: $('tp-1'), tp2: $('tp-2'), tLead: $('t-lead'),
+    tMvp: $('t-mvp'), tRank: $('t-rank'), tRankCount: $('t-rank-count'),
+    tStudents: $('t-students'), tStudentCount: $('t-student-count'),
+    teacherLockScreen: $('teacher-lock-screen'), lockForm: $('lock-form'), lockPw: $('lock-pw'),
+    lockError: $('lock-error'), btnLockBack: $('btn-lock-back')
   };
 
   /* ---------------- 상태 ---------------- */
@@ -203,6 +209,7 @@
   var state = {
     screen: 'entry',
     inTeacher: false,
+    teacherUnlocked: false,           // 선생님 판 비밀번호를 통과했는지 (sessionStorage와 함께 유지)
     started: false,
     running: false,
     locked: false,
@@ -242,6 +249,7 @@
     teamTotals: { '1': 0, '2': 0 },
     scoresById: {},        // { [studentId]: { '1': n, '2': n } } — 학생별 기여 누적 점수
     resetTs: 0,            // 마지막 '점수 초기화' 시각(에폭). 이보다 오래된 점수는 무시
+    metaById: {},          // { [studentId]: { name, team } } — 최고 득점 학생 순위 표시용 이름·분단
     logs: [],
     presence: []
   };
@@ -412,6 +420,7 @@
     els.entryScreen.classList.toggle('hidden', name !== 'entry');
     els.gameScreen.classList.toggle('hidden', name !== 'game');
     els.teacherScreen.classList.toggle('hidden', name !== 'teacher');
+    if (els.teacherLockScreen) els.teacherLockScreen.classList.toggle('hidden', name !== 'teacher-lock');
     if (name === 'game') {
       fitBoard();
       requestAnimationFrame(fitCardTexts);
@@ -471,7 +480,7 @@
       }
     });
     els.btnStart.addEventListener('click', startGameFromEntry);
-    els.btnEntryTeacher.addEventListener('click', function () { sfxClick(); enterTeacherView(); });
+    els.btnEntryTeacher.addEventListener('click', function () { sfxClick(); requestTeacherAccess(); });
   }
 
   function paintEntryTeam() {
@@ -948,6 +957,8 @@
       else if (act === 'level-down') restartGame('mid');
       else if (act === 'to-entry') goToEntry();
       else if (act === 'close-switch') { closeModal(); focusInput(); }
+      else if (act === 'teacher-unlock') submitTeacherLockModal();
+      else if (act === 'close-teacher-lock') { closeModal(); if (state.screen === 'game') focusInput(); }
     });
   }
 
@@ -1077,6 +1088,8 @@
     presenceTimer = setTimeout(trackPresence, typeof delay === 'number' ? delay : 350);
   }
   function trackPresence() {
+    // 선생님 판 잠금 화면에 있는 동안은 방에 접속 인원으로 나타나지 않는다
+    if (state.screen === 'teacher-lock') { renderPeoplePill(); return; }
     var ch = rt.channel;
     if (!ch || rt.status !== 'online') { renderPeoplePill(); return; }
     try {
@@ -1119,7 +1132,10 @@
   }
   function refreshScoreViews() {
     updateScoreBadges();
-    if (state.inTeacher) renderTeacherScores();
+    if (state.inTeacher) {
+      renderTeacherScores();
+      renderTeacherRanking();
+    }
   }
 
   // 선생님 점수 초기화(브로드캐스트 또는 선생님 presence의 resetTs)를 이 클라이언트에 반영
@@ -1137,7 +1153,6 @@
       state.contributed = { '1': 0, '2': 0 };
     }
     refreshScoreViews();
-    if (state.inTeacher) renderTeacherLog();
     trackPresence();
   }
 
@@ -1156,11 +1171,22 @@
       return;
     }
     var changed = false;
+    var metaChanged = false;
     var addedLogs = false;
     list.forEach(function (p) {
       if (!p || !p.id || p.role === 'teacher') return;
       var pr = Number(p.resetTs) || 0;
       if (pr < rt.resetTs) return;   // 초기화 이전에 낸 옛 점수는 무시
+      // 이름·분단을 기억해 두어 최고 득점 학생 순위에 표시한다 (접속이 끊겨도 유지)
+      if (p.name) {
+        var prevMeta = rt.metaById[p.id];
+        var nextName = String(p.name).slice(0, 12);
+        var nextTeam = p.team === '2' ? '2' : (p.team === '1' ? '1' : null);
+        if (nextTeam && (!prevMeta || prevMeta.name !== nextName || prevMeta.team !== nextTeam)) {
+          rt.metaById[p.id] = { name: nextName, team: nextTeam };
+          metaChanged = true;
+        }
+      }
       var c1 = Math.max(0, Number(p.c1) || 0);
       var c2 = Math.max(0, Number(p.c2) || 0);
       var cur = ensureScoreEntry(p.id);
@@ -1189,10 +1215,9 @@
     if (addedLogs) {
       rt.logs.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
       if (rt.logs.length > 40) rt.logs.length = 40;
-      if (state.inTeacher) renderTeacherLog();
     }
-    if (changed) {
-      recomputeTeamTotals();
+    if (changed || metaChanged) {
+      if (changed) recomputeTeamTotals();
       refreshScoreViews();
     }
   }
@@ -1201,7 +1226,10 @@
     rt.presence = readPresence();
     mergePresenceScores(rt.presence);
     renderPeoplePill();
-    if (state.inTeacher) renderTeacherPresence();
+    if (state.inTeacher) {
+      renderTeacherPresence();
+      renderTeacherRanking();
+    }
     updateScoreBadges();
   }
 
@@ -1226,6 +1254,7 @@
     if (!isFinite(pts) || pts <= 0 || pts > 200) return;
     var pr = Number(p.resetTs) || 0;
     if (pr < rt.resetTs) return; // 초기화 이전에 나온 옛 점수는 무시
+    if (p.name) rt.metaById[p.id] = { name: String(p.name).slice(0, 12), team: p.team === '2' ? '2' : '1' };
     var cur = ensureScoreEntry(p.id);
     if (p.c1 !== undefined || p.c2 !== undefined) {
       var c1 = Math.max(0, Number(p.c1) || 0);
@@ -1240,7 +1269,7 @@
     bumpBadge(p.team);
     if (state.inTeacher) {
       renderTeacherScores();
-      renderTeacherLog();
+      renderTeacherRanking();
     } else {
       updateScoreBadges();
     }
@@ -1252,7 +1281,7 @@
     applyResetEpoch(ts, true);
     if (state.inTeacher) {
       renderTeacherScores();
-      renderTeacherLog();
+      renderTeacherRanking();
     } else if (state.screen === 'game') {
       toast('선생님이 점수를 초기화했어요!');
     }
@@ -1327,7 +1356,6 @@
     if (rt.logs.some(function (l) { return l.key === entry.key; })) return; // 같은 점수 기록 중복 방지
     rt.logs.unshift(entry);
     if (rt.logs.length > 40) rt.logs.length = 40;
-    if (state.inTeacher) renderTeacherLog(entry);
   }
 
   /* ---------- 연결 초기화 ---------- */
@@ -1460,11 +1488,126 @@
   }
 
   /* =========================================================
+     선생님 판 잠금 (비밀번호 확인)
+     ========================================================= */
+  function readTeacherUnlocked() {
+    try { return sessionStorage.getItem(TEACHER_SESSION_KEY) === '1'; } catch (e) { return false; }
+  }
+  function saveTeacherUnlocked() {
+    state.teacherUnlocked = true;
+    try { sessionStorage.setItem(TEACHER_SESSION_KEY, '1'); } catch (e) { /* ignore */ }
+  }
+  function isTeacherPassword(value) {
+    return String(value == null ? '' : value).trim() === TEACHER_PASSWORD;
+  }
+
+  // 학생 화면의 '선생님 판 열기' 버튼 → 이미 통과했으면 바로, 아니면 비밀번호 모달
+  function requestTeacherAccess() {
+    if (state.teacherUnlocked) { enterTeacherView(); return; }
+    openTeacherLockModal();
+  }
+
+  // ?role=teacher 로 직접 들어온 경우: 비밀번호를 통과하기 전에는 선생님 판을 아예 가린다
+  function showTeacherLockScreen() {
+    state.inTeacher = false;
+    showScreen('teacher-lock');
+    if (els.lockError) els.lockError.textContent = '';
+    if (els.lockPw) {
+      els.lockPw.value = '';
+      try { els.lockPw.blur(); } catch (e) {}
+    }
+    try { if (rt.channel) rt.channel.untrack(); } catch (e) {}
+  }
+
+  function openTeacherLockModal() {
+    openModal(
+      '<div class="modal-emoji">🔒</div>' +
+      '<div class="modal-title" style="font-size:36px">선생님 판</div>' +
+      '<p class="modal-sub">선생님만 들어올 수 있어요.<br>선생님 비밀번호를 입력해 주세요.</p>' +
+      '<div class="lock-form">' +
+      '<input id="modal-lock-pw" class="lock-input" type="password" inputmode="numeric" maxlength="4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="비밀번호" aria-label="선생님 비밀번호">' +
+      '</div>' +
+      '<p id="modal-lock-error" class="lock-error" role="alert" aria-live="polite"></p>' +
+      '<div class="modal-btns">' +
+      '<button type="button" class="btn-big btn-primary" data-action="teacher-unlock" data-primary="1">들어가기</button>' +
+      '<button type="button" class="btn-big btn-ghost" data-action="close-teacher-lock">학생 화면으로 돌아가기</button>' +
+      '</div>',
+      'modal-lock'
+    );
+    var input = els.modalCard.querySelector('#modal-lock-pw');
+    if (input) { try { input.focus(); } catch (e) {} }
+  }
+
+  function submitTeacherLockModal() {
+    var input = els.modalCard.querySelector('#modal-lock-pw');
+    var err = els.modalCard.querySelector('#modal-lock-error');
+    if (isTeacherPassword(input && input.value)) {
+      saveTeacherUnlocked();
+      closeModal();
+      enterTeacherView();
+      return;
+    }
+    if (err) err.textContent = '비밀번호가 맞지 않습니다.';
+    if (input) {
+      input.value = '';
+      input.classList.remove('shake');
+      void input.offsetWidth;
+      input.classList.add('shake');
+      try { input.focus(); } catch (e) {}
+    }
+  }
+
+  function submitTeacherLockScreen() {
+    if (isTeacherPassword(els.lockPw.value)) {
+      saveTeacherUnlocked();
+      els.lockPw.value = '';
+      els.lockError.textContent = '';
+      enterTeacherView();
+      return;
+    }
+    els.lockError.textContent = '비밀번호가 맞지 않습니다.';
+    els.lockPw.value = '';
+    els.lockPw.classList.remove('shake');
+    void els.lockPw.offsetWidth;
+    els.lockPw.classList.add('shake');
+    try { els.lockPw.focus(); } catch (e) {}
+  }
+
+  // 잠금 화면에서 학생 화면으로 돌아가기 (?role=teacher 주소도 지워 새로고침해도 학생 화면으로)
+  function leaveTeacherLockToStudent() {
+    try {
+      var params = new URLSearchParams(location.search);
+      params.delete('role');
+      var q = params.toString();
+      if (window.history && history.replaceState) history.replaceState(null, '', location.pathname + (q ? '?' + q : ''));
+    } catch (e) { /* ignore */ }
+    state.inTeacher = false;
+    showScreen('entry');
+    trackPresence();
+  }
+
+  function wireTeacherLock() {
+    if (els.lockForm) {
+      els.lockForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitTeacherLockScreen();
+      });
+    }
+    if (els.btnLockBack) {
+      els.btnLockBack.addEventListener('click', function () {
+        sfxClick();
+        leaveTeacherLockToStudent();
+      });
+    }
+  }
+
+  /* =========================================================
      선생님 판
      ========================================================= */
   var resetArmTimer = null;
 
   function enterTeacherView() {
+    if (!state.teacherUnlocked) { showTeacherLockScreen(); return; }
     state.inTeacher = true;
     if (state.screen === 'game') pauseTimer();
     showScreen('teacher');
@@ -1494,7 +1637,7 @@
   function renderTeacher() {
     renderTeacherScores();
     renderTeacherPresence();
-    renderTeacherLog();
+    renderTeacherRanking();
     renderPeoplePill();
   }
 
@@ -1554,30 +1697,103 @@
     }).join('');
   }
 
-  function renderTeacherLog(newEntry) {
-    if (!rt.logs.length) {
-      els.tLog.innerHTML = '<li class="log-empty">아직 점수를 낸 친구가 없어요. 점수가 들어오면 여기에 표시돼요!</li>';
+  /* ---------- 최고 득점 학생 · 학생별 획득 점수 순위 ---------- */
+  // 학생별 누적 획득 점수를 모아 많은 순으로 정렬하고, 같은 점수는 같은 순위(1, 1, 3 …)로 매긴다.
+  // 같은 학생(id)이 여러 번 득점했으면 이미 합산된 c1+c2를 쓰고,
+  // 새로고침 등으로 id가 바뀌어도 같은 분단+이름이면 하나로 합산한다.
+  function buildStudentRanking() {
+    var rows = [];
+    Object.keys(rt.scoresById).forEach(function (id) {
+      var e = rt.scoresById[id];
+      if (!e) return;
+      var c1 = Math.max(0, Number(e['1']) || 0);
+      var c2 = Math.max(0, Number(e['2']) || 0);
+      var total = c1 + c2;
+      if (total <= 0) return;
+      var meta = rt.metaById[id] || {};
+      var name = String(meta.name || '친구').slice(0, 12);
+      rows.push({ id: id, name: name, team: c1 >= c2 ? '1' : '2', c1: c1, c2: c2, total: total });
+    });
+
+    var merged = [];
+    var index = {};
+    rows.forEach(function (s) {
+      var isDefaultName = /^[12]분단 친구$/.test(s.name);
+      var key = isDefaultName ? ('id:' + s.id) : (s.team + '|' + s.name);
+      if (index[key]) {
+        var m = index[key];
+        m.c1 += s.c1;
+        m.c2 += s.c2;
+        m.total += s.total;
+        m.team = m.c1 >= m.c2 ? '1' : '2';
+      } else {
+        index[key] = s;
+        merged.push(s);
+      }
+    });
+
+    merged.sort(function (a, b) {
+      if (b.total !== a.total) return b.total - a.total;
+      return a.name.localeCompare(b.name, 'ko');
+    });
+
+    var rank = 0, prevTotal = null;
+    merged.forEach(function (s, i) {
+      if (prevTotal === null || s.total !== prevTotal) { rank = i + 1; prevTotal = s.total; }
+      s.rank = rank;
+    });
+    return merged;
+  }
+
+  function renderTeacherRanking() {
+    if (!els.tMvp || !els.tRank) return;
+    var ranked = buildStudentRanking();
+
+    if (els.tRankCount) els.tRankCount.textContent = ranked.length + '명';
+
+    if (!ranked.length) {
+      els.tMvp.innerHTML =
+        '<div class="mvp-empty">' +
+        '<img class="mvp-empty-icon" src="assets/v8_icon_trophy.png" alt="" aria-hidden="true">' +
+        '<span class="mvp-empty-title">👑 최고 득점 학생</span>' +
+        '<span>아직 득점 기록이 없습니다.</span>' +
+        '</div>';
+      els.tRank.innerHTML = '<li class="rank-empty">아직 득점 기록이 없습니다.</li>';
       return;
     }
-    els.tLog.innerHTML = rt.logs.map(function (log, idx) {
-      var isFlip = log.action === 'flip';
-      var isClear = log.action === 'clear';
-      var actCls = isClear ? 'log-clear' : (isFlip ? 'log-flip' : 'log-match');
-      return '<li class="' + actCls + (idx === 0 && newEntry ? ' log-new' : '') + '">' +
-        '<span class="log-time">' + nowStampFor(log.ts) + '</span>' +
-        '<span class="log-team ' + (log.team === '1' ? 't1' : 't2') + '">' + TEAM_LABEL[log.team] + '</span>' +
-        '<span class="log-name">' + esc(log.name) + '</span>' +
-        (log.word ? '<span class="log-word">‘' + esc(log.word) + '’</span>' : '') +
-        '<span class="log-act ' + (isClear ? 'act-clear' : (isFlip ? 'act-flip' : 'act-match')) + '">' + (isClear ? '성공!' : (isFlip ? '뒤집기' : '짝 맞춤!')) + '</span>' +
-        '<span class="log-pts">+' + log.points + '점</span>' +
+
+    var top = ranked.filter(function (s) { return s.rank === 1; });
+    var isTie = top.length > 1;
+    var topScore = top[0].total;
+    var winnersHtml = top.map(function (s) {
+      return '<span class="mvp-winner team-' + s.team + '">' +
+        '<span class="mvp-name">' + esc(s.name) + '</span>' +
+        '<span class="team-chip t' + s.team + '">' + TEAM_LABEL[s.team] + '</span>' +
+        '</span>';
+    }).join('');
+    els.tMvp.innerHTML =
+      '<img class="mvp-trophy" src="assets/v8_icon_trophy.png" alt="" aria-hidden="true">' +
+      '<div class="mvp-info">' +
+      '<span class="mvp-label">👑 ' + (isTie ? '공동 1위 · 최고 득점 학생' : '최고 득점 학생') + '</span>' +
+      '<div class="mvp-winners">' + winnersHtml + '</div>' +
+      '</div>' +
+      '<div class="mvp-score"><b>' + topScore + '</b><span>점</span></div>';
+
+    els.tRank.innerHTML = ranked.map(function (s) {
+      var medal = s.rank === 1 ? '🥇' : (s.rank === 2 ? '🥈' : (s.rank === 3 ? '🥉' : ''));
+      var pos = medal
+        ? '<span class="rank-medal" aria-hidden="true">' + medal + '</span>'
+        : '<span class="rank-num" aria-hidden="true">' + s.rank + '</span>';
+      var cls = s.rank <= 3 ? (' rank-' + s.rank) : '';
+      return '<li class="rank-item' + cls + ' team-' + s.team + '">' +
+        '<span class="rank-pos" aria-label="' + s.rank + '위">' + pos + '</span>' +
+        '<span class="rank-name">' + esc(s.name) + '</span>' +
+        '<span class="team-chip t' + s.team + '">' + TEAM_LABEL[s.team] + '</span>' +
+        '<span class="rank-score"><b>' + s.total + '</b>점</span>' +
         '</li>';
     }).join('');
   }
-  function nowStampFor(ts) {
-    var d = new Date(ts || Date.now());
-    var h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
-    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-  }
+
 
   function doReset() {
     var ts = Math.max(Date.now(), rt.resetTs + 1);
@@ -1588,7 +1804,7 @@
     broadcast('reset', { type: 'reset', ts: ts, resetTs: ts });
     trackPresence();   // presence의 resetTs도 즉시 갱신
     renderTeacherScores();
-    renderTeacherLog();
+    renderTeacherRanking();
     updateScoreBadges();
     toast('1분단 · 2분단 점수를 모두 0점으로 초기화했어요!');
   }
@@ -1712,7 +1928,7 @@
       toast(state.sound ? '효과음을 켰어요 🔊' : '효과음을 껐어요 🔇');
       focusInput();
     });
-    els.btnTeacher.addEventListener('click', function () { sfxClick(); enterTeacherView(); });
+    els.btnTeacher.addEventListener('click', function () { sfxClick(); requestTeacherAccess(); });
     els.btnSwitch.addEventListener('click', function () { sfxClick(); openSwitchModal(); });
 
     // 아무 곳이나 눌러도 입력창으로 포커스 복귀
@@ -1753,6 +1969,8 @@
     wireGame();
     wireModal();
     wireTeacher();
+    wireTeacherLock();
+    state.teacherUnlocked = readTeacherUnlocked();
     els.entryRoom.textContent = ROOM;
     els.tRoom.textContent = ROOM;
 
@@ -1765,10 +1983,14 @@
     updateComboBadge();
 
     if (START_AS_TEACHER) {
-      state.inTeacher = true;
-      state.started = false;
-      showScreen('teacher');
-      renderTeacher();
+      if (state.teacherUnlocked) {
+        state.inTeacher = true;
+        state.started = false;
+        showScreen('teacher');
+        renderTeacher();
+      } else {
+        showTeacherLockScreen();
+      }
     } else {
       showScreen('entry');
     }

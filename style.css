@@ -2963,3 +2963,239 @@ body::before { background: radial-gradient(120% 80% at 50% 44%, rgba(255, 255, 2
   .teacher-topbar .topbar-mid { flex-direction: row; }
   .arena-scoreboard .team-mascot { height: 40px; }
 }
+
+/* =========================================================
+   ★ 최고 득점 학생 · 학생별 획득 점수 순위 (선생님 판)
+   ========================================================= */
+.ranking-panel { overflow: hidden; }
+.rank-head { display: flex; align-items: center; gap: 6px; margin: 7px 0 3px; }
+.rank-head .rank-title { margin: 0; font-size: 14px; line-height: 1.2; }
+.rank-head .h-count { font-size: 12px; padding: 1px 8px; }
+
+.mvp-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 18px;
+  border: 3px solid #fff;
+  background: linear-gradient(180deg, #FFF7CF 0%, #FFE27A 48%, #F7B722 100%);
+  box-shadow: 0 5px 0 #C98A0E, 0 10px 16px rgba(90, 50, 0, .22), inset 0 2px 0 rgba(255, 255, 255, .85);
+  color: #6B3D00;
+}
+.mvp-trophy {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 3px 3px rgba(90, 50, 0, .32));
+}
+.mvp-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.mvp-label { font-size: 12px; font-weight: 800; color: #8A5408; letter-spacing: -0.01em; line-height: 1.2; }
+.mvp-winners { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.mvp-winner { display: inline-flex; align-items: center; gap: 6px; }
+.mvp-name {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.1;
+  color: #5B3000;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .7);
+  white-space: nowrap;
+}
+.mvp-score {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  white-space: nowrap;
+  font-family: var(--font-title);
+  font-weight: 400;
+  color: #B23F00;
+}
+.mvp-score b { font-weight: 400; font-size: 30px; line-height: 1; text-shadow: 0 2px 0 rgba(255, 255, 255, .65); }
+.mvp-score span { font-size: 14px; }
+.mvp-empty {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 8px;
+  padding: 2px 4px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: #3F6296;
+}
+.mvp-empty-icon { width: 28px; height: 28px; object-fit: contain; opacity: .55; }
+.mvp-empty-title { font-size: 13px; color: #8A5408; }
+
+.rank-list {
+  list-style: none;
+  margin: 0;
+  padding: 1px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rank-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #F3F9FF;
+  border: 2px solid transparent;
+}
+.rank-item.rank-1 {
+  background: linear-gradient(180deg, #FFF9DC, #FFEBA2);
+  border-color: #FFD24E;
+  box-shadow: 0 3px 0 #E2B63C;
+}
+.rank-item.rank-2 {
+  background: linear-gradient(180deg, #FFFFFF, #E8F1FB);
+  border-color: #C9DAEE;
+  box-shadow: 0 3px 0 #B8CCE3;
+}
+.rank-item.rank-3 {
+  background: linear-gradient(180deg, #FFF4E6, #FFE3C4);
+  border-color: #F3C08D;
+  box-shadow: 0 3px 0 #DBA871;
+}
+.rank-pos { flex: 0 0 28px; display: flex; align-items: center; justify-content: center; }
+.rank-medal { font-size: 18px; line-height: 1; }
+.rank-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #DCEBFB;
+  color: #24518A;
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 0 #B8D8F5;
+}
+.rank-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #173A68;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-chip {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.team-chip.t1 { background: #FFD3DD; color: #9E2F4C; }
+.team-chip.t2 { background: #C6F1E0; color: #17604E; }
+.rank-score {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 17px;
+  color: #E06A1E;
+  white-space: nowrap;
+}
+.rank-score b { font-weight: 400; font-size: 20px; }
+.rank-empty {
+  list-style: none;
+  text-align: center;
+  color: #7C97BA;
+  font-size: 13.5px;
+  font-weight: 800;
+  padding: 10px 8px;
+}
+
+@media (max-width: 860px) {
+  .ranking-panel { max-height: none; }
+  .mvp-trophy { width: 40px; height: 40px; }
+  .mvp-name { font-size: 22px; }
+  .rank-name { font-size: 15.5px; }
+}
+
+/* =========================================================
+   ★ 선생님 판 잠금 화면 · 비밀번호 모달
+   ========================================================= */
+.teacher-lock-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.lock-card {
+  width: min(460px, 100%);
+  text-align: center;
+  padding: 26px 26px 22px;
+  border-radius: 34px;
+  border: 4px solid #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(230, 244, 255, .92));
+  box-shadow: 0 10px 0 #1B60B4, 0 16px 0 rgba(6, 30, 80, .18), 0 30px 54px rgba(6, 40, 100, .38), inset 0 3px 0 #fff;
+}
+.lock-emoji { font-size: 56px; line-height: 1.1; }
+.lock-title {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 38px;
+  color: #173A68;
+  margin: 4px 0 6px;
+}
+.lock-sub { margin: 0; font-size: 17px; font-weight: 800; color: #3F6296; line-height: 1.5; word-break: keep-all; }
+.lock-form { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+.lock-input {
+  height: 58px;
+  width: 100%;
+  padding: 0 20px;
+  border: 3px solid #CFE5FA;
+  border-radius: 20px;
+  background: #fff;
+  font-size: 28px;
+  font-weight: 800;
+  color: #173A68;
+  text-align: center;
+  letter-spacing: .35em;
+  box-shadow: inset 0 3px 6px rgba(30, 70, 130, .14);
+  outline: none;
+}
+.lock-input:focus { border-color: #5FA9F0; box-shadow: 0 0 0 4px rgba(95, 169, 240, .22), inset 0 3px 6px rgba(30, 70, 130, .12); }
+.lock-input::placeholder { font-size: 17px; letter-spacing: 0; color: #93A8C4; font-weight: 700; }
+.lock-input.shake { animation: shake .35s ease; }
+.modal-lock .lock-form { margin-top: 16px; }
+.modal-lock .lock-input { height: 56px; font-size: 26px; }
+.lock-btn { width: 100%; }
+.lock-error { min-height: 22px; margin: 10px 0 0; font-size: 15px; font-weight: 800; color: #D8432E; }
+.lock-back { margin-top: 4px; font-size: 15px; padding: 9px 16px; }
+
+/* v9: 최고 득점 학생 패널이 순위 목록까지 보이도록 선생님 판 아래 영역 비율 조정 */
+@media (min-width: 861px) {
+  /* 점수판 높이를 유지하면서 최고 득점·순위 패널에 더 많은 자리를 준다 */
+  .teacher-main { grid-template-rows: minmax(0, 1.25fr) minmax(0, 0.75fr); }
+  .teacher-lower { grid-template-columns: 1.55fr 1fr; }
+  .ranking-panel .rank-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    align-content: start;
+    gap: 4px 8px;
+  }
+}
+@media (max-width: 860px) {
+  /* 모바일 선생님 판: 점수판은 내용 높이만큼, 그 아래 최고 득점·순위 패널이 내용대로 펼쳐지도록 */
+  .teacher-main { grid-template-rows: auto auto; }
+  .ranking-panel { max-height: none; }
+  .ranking-panel .rank-list { max-height: 300px; }
+}
